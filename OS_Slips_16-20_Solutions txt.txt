@@ -1,0 +1,1510 @@
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                               Lab Course CS-305-MJ-P | Operating System-I
+
+
+
+                          Slip Solutions: Slip 16 to Slip 20
+                          C programs for Ubuntu (tested with gcc 13 on Ubuntu 24.04)
+
+
+    Slip        Q.1                                                 Q.2
+
+     16         LRU page replacement (counter method)               Shell with count command
+
+     17         Non-preemptive SJF scheduling                       Sequential file allocation (menu driven)
+
+     18         Preemptive SJF scheduling                           Orphan process
+
+     19         Preemptive Priority scheduling                      nice() system call
+
+     20         LOOK disk scheduling                                LRU page replacement (counter method)
+
+
+
+
+ How to compile and run on Ubuntu
+   sudo apt update && sudo apt install build-essential
+   gcc program.c -o program
+   ./program
+
+ Every program in this file was compiled with gcc -Wall and run; the sample outputs shown are real runs. Q.3
+ (Oral/Viva, 5 marks) is taken by the examiner. Programs that print random values (SJF, Priority, file allocation) will
+ show different random numbers on each run.
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                     Page 1
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                                           Lab Course CS-305-MJ-P
+                                             Operating System-I
+ Duration: 3 Hours                                                                             Maximum Marks: 35
+
+                                                        SLIP NO. 16
+   Q.No.       Question                                                                                Marks
+
+               Write the simulation program to implement demand paging and show the page
+               scheduling and total number of page faults according to the LRU (using counter
+    Q.1                                                                                              [15 Marks]
+               method) page replacement algorithm. Assume the memory of n frames.
+                  Reference String : 3,5,7,2,5,1,2,3,1,3,5,3,1,6,2
+
+               Write a C program that behaves like a shell which displays the command prompt
+               '$'. It accepts the command, tokenize the command line and execute it by creating
+               the child process. Also implement the additional command 'count' as
+    Q.2                                                                                              [15 Marks]
+                    a) $ count c filename : It will display the number of characters in given file
+                    b) $ count w filename : It will display the number of words in given file
+                    c) $ count l filename : It will display the number of lines in given file
+
+    Q.3        Oral/Viva                                                                              [5 Marks]
+
+ Q.1 Solution – Demand paging - LRU (counter method)
+ File: slip16_q1_lru.c
+ Compile & run: gcc slip16_q1_lru.c -o slip16_q1_lru && ./slip16_q1_lru
+ Program
+   /*
+    * Slip 16 Q.1 / Slip 20 Q.2
+    * Demand paging simulation using LRU (counter method) page replacement.
+    * Reference String : 3,5,7,2,5,1,2,3,1,3,5,3,1,6,2
+    */
+   #include <stdio.h>
+
+   #define MAX 50
+
+   int main()
+   {
+       int ref[] = {3, 5, 7, 2, 5, 1, 2, 3, 1, 3, 5, 3, 1, 6, 2};
+       int len = sizeof(ref) / sizeof(ref[0]);
+       int frames[MAX];      /* page held by each frame (-1 = empty)                 */
+       int counter[MAX];     /* time of last use of the page in each frame           */
+       int n, i, j, faults = 0, clock = 0;
+
+        printf("Enter the number of frames: ");
+        scanf("%d", &n);
+
+        for (i = 0; i < n; i++) {
+            frames[i] = -1;
+            counter[i] = 0;
+        }
+
+        printf("\nReference String: ");
+        for (i = 0; i < len; i++)
+            printf("%d ", ref[i]);
+        printf("\n\nPage\tFrames");
+        for (i = 1; i < n; i++)
+            printf("\t");
+        printf("\tStatus\n");
+
+        for (i = 0; i < len; i++) {
+            int page = ref[i];
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                              Page 2
+             int found = -1;
+
+             clock++;
+
+             /* search the page in frames */
+             for (j = 0; j < n; j++) {
+                 if (frames[j] == page) {
+                     found = j;
+                     break;
+                 }
+             }
+
+             if (found != -1) {
+                 /* page hit: refresh its counter */
+                 counter[found] = clock;
+             } else {
+                 /* page fault */
+                 int victim = -1;
+
+                  faults++;
+
+                  /* use an empty frame if one exists */
+                  for (j = 0; j < n; j++) {
+                      if (frames[j] == -1) {
+                          victim = j;
+                          break;
+                      }
+                  }
+
+                  /* otherwise replace the least recently used page (smallest counter) */
+                  if (victim == -1) {
+                      victim = 0;
+                      for (j = 1; j < n; j++) {
+                          if (counter[j] < counter[victim])
+                              victim = j;
+                      }
+                  }
+
+                  frames[victim] = page;
+                  counter[victim] = clock;
+             }
+
+             printf("%d\t", page);
+             for (j = 0; j < n; j++) {
+                 if (frames[j] == -1)
+                      printf("-\t");
+                 else
+                      printf("%d\t", frames[j]);
+             }
+             printf("%s\n", (found != -1) ? "Hit" : "Page Fault");
+        }
+
+        printf("\nTotal number of page faults = %d\n", faults);
+        printf("Total number of page hits   = %d\n", len - faults);
+        return 0;
+   }
+
+ Sample Output
+   Enter the number of frames: 3
+
+   Reference String: 3 5 7 2 5 1 2 3 1 3 5 3 1 6 2
+
+   Page      Frames                         Status
+   3         3         -          -         Page Fault
+   5         3         5          -         Page Fault
+   7         3         5          7         Page Fault
+   2         2         5          7         Page Fault
+   5         2         5          7         Hit
+   1         2         5          1         Page Fault
+   2         2         5          1         Hit
+   3         2         3          1         Page Fault
+   1         2         3          1         Hit
+   3         2         3          1         Hit
+   5         5         3          1         Page Fault
+   3         5         3          1         Hit
+   1         5         3          1         Hit
+   6         6         3          1         Page Fault
+   2         6         2          1         Page Fault
+
+   Total number of page faults = 9
+   Total number of page hits   = 6
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                              Page 3
+ Q.2 Solution – Shell with the extra command count
+ File: slip16_q2_shell.c
+ Compile & run: gcc slip16_q2_shell.c -o slip16_q2_shell && ./slip16_q2_shell
+ Note: Before running, create a test file, e.g. printf 'This is a test file\nhello world from OS\nthird line here\n' > sample.txt .
+ Type exit to leave the shell.
+ Program
+   /*
+    * Slip 16 Q.2
+    * A simple shell with prompt '$'.
+    * - accepts a command, tokenizes the command line and executes it
+    *   by creating a child process (fork + exec)
+    * - additional command 'count':
+    *       $ count c filename   -> number of characters in the file
+    *       $ count w filename   -> number of words in the file
+    *       $ count l filename   -> number of lines in the file
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <string.h>
+   #include <unistd.h>
+   #include <sys/types.h>
+   #include <sys/wait.h>
+
+   #define MAXLINE 256
+   #define MAXARGS 20
+
+   void count(char option, char *filename)
+   {
+       FILE *fp;
+       int ch;
+       int chars = 0, words = 0, lines = 0;
+       int inword = 0;
+
+        fp = fopen(filename, "r");
+        if (fp == NULL) {
+            perror("count");
+            return;
+        }
+
+        while ((ch = fgetc(fp)) != EOF) {
+            chars++;
+            if (ch == '\n')
+                lines++;
+            if (ch == ' ' || ch == '\n' || ch == '\t')
+                inword = 0;
+            else if (inword == 0) {
+                inword = 1;
+                words++;
+            }
+        }
+        fclose(fp);
+
+        switch (option) {
+        case 'c':
+            printf("Number of characters = %d\n", chars);
+            break;
+        case 'w':
+            printf("Number of words = %d\n", words);
+            break;
+        case 'l':
+            printf("Number of lines = %d\n", lines);
+            break;
+        default:
+            printf("count: invalid option '%c' (use c, w or l)\n", option);
+        }
+   }
+
+   int main()
+   {
+       char line[MAXLINE];
+       char *args[MAXARGS];
+       int i;
+       pid_t pid;
+       while (1) {
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                                Page 4
+             printf("$ ");
+             fflush(stdout);
+
+             if (fgets(line, MAXLINE, stdin) == NULL)
+                 break;
+
+             /* tokenize the command line */
+             i = 0;
+             args[i] = strtok(line, " \t\n");
+             while (args[i] != NULL && i < MAXARGS - 1) {
+                 i++;
+                 args[i] = strtok(NULL, " \t\n");
+             }
+             args[i] = NULL;
+
+             if (args[0] == NULL)
+                 continue;
+
+             if (strcmp(args[0], "exit") == 0)
+                 break;
+
+             pid = fork();
+             if (pid < 0) {
+                 perror("fork");
+             } else if (pid == 0) {
+                 /* child process */
+                 if (strcmp(args[0], "count") == 0) {
+                      if (args[1] == NULL || args[2] == NULL) {
+                          printf("Usage: count c|w|l filename\n");
+                      } else {
+                          count(args[1][0], args[2]);
+                      }
+                      exit(0);
+                 } else {
+                      execvp(args[0], args);
+                      perror(args[0]);
+                      exit(1);
+                 }
+             } else {
+                 /* parent waits for the child */
+                 wait(NULL);
+             }
+        }
+
+        return 0;
+   }
+
+ Sample Output
+   $ ls sample.txt
+   sample.txt
+   $ count c sample.txt
+   Number of characters = 56
+   $ count w sample.txt
+   Number of words = 12
+   $ count l sample.txt
+   Number of lines = 3
+   $ exit
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)       Page 5
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                                           Lab Course CS-305-MJ-P
+                                             Operating System-I
+ Duration: 3 Hours                                                                                 Maximum Marks: 35
+
+                                                        SLIP NO. 17
+   Q.No.       Question                                                                                        Marks
+
+               Write the program to simulate Non-preemptive Shortest Job First (SJF) scheduling.
+               The arrival time and first CPU-burst for different n number of processes should be
+    Q.1        input to the algorithm. The next CPU-burst should be generated randomly. The                  [15 Marks]
+               output should give Gantt chart, turnaround time and waiting time for each process.
+               Also find the average waiting time and turnaround time.
+
+               Write a program to simulate Sequential (Contiguous) file allocation method.
+               Assume disk with n number of blocks. Give value of n as input. Randomly mark
+               some block as allocated and accordingly maintain the list of free blocks. Write
+               menu driven program with menu options as mentioned below and implement each
+               option.
+    Q.2                                                                                                      [15 Marks]
+                  a. Show Bit Vector
+                  b. Create New File
+                  c. Show Directory
+                  d. Delete File
+                  e. Exit
+
+    Q.3        Oral/Viva                                                                                     [5 Marks]
+
+ Q.1 Solution – Non-preemptive SJF scheduling
+ File: slip17_q1_sjf_nonpreemptive.c
+ Compile & run: gcc slip17_q1_sjf_nonpreemptive.c -o slip17_q1_sjf_nonpreemptive
+ && ./slip17_q1_sjf_nonpreemptive
+ Note: Scheduling is done on the first CPU burst; the randomly generated next CPU burst (1 to 10) is shown in the table, so
+ it differs on every run.
+ Program
+   /*
+    * Slip 17 Q.1
+    * Non-preemptive Shortest Job First (SJF) scheduling.
+    * - arrival time and first CPU burst are given by the user
+    * - the next CPU burst of every process is generated randomly
+    * - output: Gantt chart, turnaround time and waiting time of each
+    *   process, average waiting time and average turnaround time
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <time.h>
+
+   #define MAX 20
+
+   int main()
+   {
+       int n, i, curr = 0, done = 0;
+       int pid[MAX], at[MAX], bt[MAX], next_bt[MAX];
+       int ct[MAX], tat[MAX], wt[MAX], finished[MAX];
+       int gp[MAX * 2], gs[MAX * 2], ge[MAX * 2], g = 0;           /* Gantt chart entries */
+       float total_wt = 0, total_tat = 0;
+
+        srand((unsigned) time(NULL));
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                        Page 6
+        printf("Enter the number of processes: ");
+        scanf("%d", &n);
+
+        for (i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            printf("Enter arrival time and first CPU burst of P%d: ", pid[i]);
+            scanf("%d %d", &at[i], &bt[i]);
+            next_bt[i] = rand() % 10 + 1;      /* next CPU burst : 1 to 10 */
+            finished[i] = 0;
+        }
+
+        while (done < n) {
+            int sel = -1;
+
+             /* choose the arrived process with the shortest burst */
+             for (i = 0; i < n; i++) {
+                 if (!finished[i] && at[i] <= curr) {
+                     if (sel == -1 || bt[i] < bt[sel] ||
+                         (bt[i] == bt[sel] && at[i] < at[sel]))
+                         sel = i;
+                 }
+             }
+
+             if (sel == -1) {
+                 /* CPU idle until the next process arrives */
+                 int next = -1;
+                 for (i = 0; i < n; i++)
+                      if (!finished[i] && (next == -1 || at[i] < at[next]))
+                          next = i;
+                 gp[g] = 0;                   /* 0 means idle */
+                 gs[g] = curr;
+                 ge[g] = at[next];
+                 g++;
+                 curr = at[next];
+                 continue;
+             }
+
+             gp[g] = pid[sel];
+             gs[g] = curr;
+             curr += bt[sel];
+             ge[g] = curr;
+             g++;
+
+             ct[sel] = curr;
+             tat[sel] = ct[sel] - at[sel];
+             wt[sel] = tat[sel] - bt[sel];
+             finished[sel] = 1;
+             done++;
+        }
+
+        printf("\nProcess\tArrival\tBurst\tNext Burst\tCompletion\tTurnaround\tWaiting\n");
+        for (i = 0; i < n; i++) {
+            printf("P%d\t%d\t%d\t%d\t\t%d\t\t%d\t\t%d\n", pid[i], at[i], bt[i],
+                   next_bt[i], ct[i], tat[i], wt[i]);
+            total_wt += wt[i];
+            total_tat += tat[i];
+        }
+
+        printf("\nGantt Chart:\n");
+        for (i = 0; i < g; i++) {
+            if (gp[i] == 0)
+                 printf("| Idle ");
+            else
+                 printf("| P%-3d ", gp[i]);
+        }
+        printf("|\n");
+        for (i = 0; i < g; i++)
+            printf("%-7d", gs[i]);
+        printf("%d\n", ge[g - 1]);
+
+        printf("\nAverage Waiting Time    = %.2f\n", total_wt / n);
+        printf("Average Turnaround Time = %.2f\n", total_tat / n);
+        return 0;
+   }
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                Page 7
+ Sample Output
+   Enter the number of processes: 4
+   Enter arrival time and first CPU burst of P1: 0 6
+   Enter arrival time and first CPU burst of P2: 1 8
+   Enter arrival time and first CPU burst of P3: 2 4
+   Enter arrival time and first CPU burst of P4: 3 2
+
+   Process Arrival Burst          Next Burst          Completion       Turnaround       Waiting
+   P1      0       6              4                   6                6                0
+   P2      1       8              9                   20               19               11
+   P3      2       4              7                   12               10               6
+   P4      3       2              7                   8                5                3
+
+   Gantt Chart:
+   | P1   | P4       | P3     | P2     |
+   0      6          8        12       20
+
+   Average Waiting Time    = 5.00
+   Average Turnaround Time = 10.00
+
+
+
+ Q.2 Solution – Sequential (contiguous) file allocation
+ File: slip17_q2_sequential_allocation.c
+ Compile & run: gcc slip17_q2_sequential_allocation.c -o
+ slip17_q2_sequential_allocation && ./slip17_q2_sequential_allocation
+ Note: The allocated blocks in the bit vector are chosen randomly, so the bit vector differs on every run.
+ Program
+   /*
+    * Slip 17 Q.2
+    * Sequential (Contiguous) file allocation simulation.
+    * Menu : a. Show Bit Vector   b. Create New File   c. Show Directory
+    *        d. Delete File       e. Exit
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <string.h>
+   #include <time.h>
+
+   #define MAXB 100            /* maximum disk blocks            */
+   #define MAXF 50             /* maximum files                  */
+
+   struct file {
+       char name[20];
+       int start;
+       int length;
+   };
+
+   int bitvec[MAXB];                   /* 0 = free, 1 = allocated */
+   struct file dir[MAXF];
+   int nfiles = 0;
+   int n;                              /* number of disk blocks       */
+
+   void show_bit_vector()
+   {
+       int i;
+       printf("\nBit Vector (0 = free, 1 = allocated):\n");
+       for (i = 0; i < n; i++)
+           printf("%d ", bitvec[i]);
+       printf("\n");
+   }
+
+   void create_file()
+   {
+       char name[20];
+       int len, i, j, start = -1;
+
+        if (nfiles == MAXF) {
+            printf("Directory is full.\n");
+            return;
+        }
+
+        printf("Enter file name: ");
+        scanf("%s", name);
+
+        for (i = 0; i < nfiles; i++) {
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                               Page 8
+             if (strcmp(dir[i].name, name) == 0) {
+                 printf("File already exists.\n");
+                 return;
+             }
+        }
+
+        printf("Enter file length (number of blocks): ");
+        scanf("%d", &len);
+        if (len <= 0 || len > n) {
+            printf("Invalid length.\n");
+            return;
+        }
+
+        /* search for 'len' contiguous free blocks */
+        for (i = 0; i + len <= n; i++) {
+            for (j = 0; j < len; j++)
+                if (bitvec[i + j] == 1)
+                    break;
+            if (j == len) {
+                start = i;
+                break;
+            }
+        }
+
+        if (start == -1) {
+            printf("Not enough contiguous free blocks. File cannot be created.\n");
+            return;
+        }
+
+        for (j = 0; j < len; j++)
+            bitvec[start + j] = 1;
+
+        strcpy(dir[nfiles].name, name);
+        dir[nfiles].start = start;
+        dir[nfiles].length = len;
+        nfiles++;
+
+        printf("File '%s' created. Blocks allocated: %d to %d\n",
+               name, start, start + len - 1);
+   }
+
+   void show_directory()
+   {
+       int i;
+       if (nfiles == 0) {
+           printf("\nDirectory is empty.\n");
+           return;
+       }
+       printf("\nFile Name\tStart\tLength\tBlocks\n");
+       for (i = 0; i < nfiles; i++) {
+           printf("%s\t\t%d\t%d\t%d-%d\n", dir[i].name, dir[i].start,
+                   dir[i].length, dir[i].start,
+                   dir[i].start + dir[i].length - 1);
+       }
+   }
+
+   void delete_file()
+   {
+       char name[20];
+       int i, j;
+
+        printf("Enter file name to delete: ");
+        scanf("%s", name);
+
+        for (i = 0; i < nfiles; i++) {
+            if (strcmp(dir[i].name, name) == 0) {
+                for (j = 0; j < dir[i].length; j++)
+                    bitvec[dir[i].start + j] = 0;                /* free the blocks */
+
+                  for (j = i; j < nfiles - 1; j++)               /* remove directory entry */
+                      dir[j] = dir[j + 1];
+                  nfiles--;
+
+                  printf("File '%s' deleted.\n", name);
+                  return;
+            }
+        }
+        printf("File not found.\n");
+   }
+
+   int main()
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                  Page 9
+   {
+        int i, choice, marked;
+
+        srand(time(NULL));
+
+        printf("Enter the number of blocks on the disk: ");
+        scanf("%d", &n);
+        if (n <= 0 || n > MAXB) {
+            printf("Number of blocks must be between 1 and %d\n", MAXB);
+            return 1;
+        }
+
+        /* randomly mark some blocks as allocated */
+        for (i = 0; i < n; i++)
+            bitvec[i] = 0;
+        marked = rand() % (n / 3 + 1) + 1;
+        for (i = 0; i < marked; i++)
+            bitvec[rand() % n] = 1;
+
+        do {
+             printf("\n----- Sequential File Allocation -----\n");
+             printf("1. Show Bit Vector\n");
+             printf("2. Create New File\n");
+             printf("3. Show Directory\n");
+             printf("4. Delete File\n");
+             printf("5. Exit\n");
+             printf("Enter your choice: ");
+             scanf("%d", &choice);
+
+            switch (choice) {
+            case 1:
+                show_bit_vector();
+                break;
+            case 2:
+                create_file();
+                break;
+            case 3:
+                show_directory();
+                break;
+            case 4:
+                delete_file();
+                break;
+            case 5:
+                printf("Exiting...\n");
+                break;
+            default:
+                printf("Invalid choice.\n");
+            }
+        } while (choice != 5);
+
+        return 0;
+   }
+
+ Sample Output
+   Enter the number of blocks on the disk: 20
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 1
+
+   Bit Vector (0 = free, 1 = allocated):
+   0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 2
+   Enter file name: A
+   Enter file length (number of blocks): 5
+   File 'A' created. Blocks allocated: 2 to 6
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)             Page 10
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 2
+   Enter file name: B
+   Enter file length (number of blocks): 4
+   File 'B' created. Blocks allocated: 7 to 10
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 3
+
+   File Name           Start      Length    Blocks
+   A                   2          5         2-6
+   B                   7          4         7-10
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 4
+   Enter file name to delete: A
+   File 'A' deleted.
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 3
+
+   File Name           Start      Length    Blocks
+   B                   7          4         7-10
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 2
+   Enter file name: C
+   Enter file length (number of blocks): 6
+   Not enough contiguous free blocks. File cannot be created.
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 1
+
+   Bit Vector (0 = free, 1 = allocated):
+   0 1 0 0 0 0 0 1 1 1 1 0 0 0 0 1 0 0 0 0
+
+   ----- Sequential File Allocation -----
+   1. Show Bit Vector
+   2. Create New File
+   3. Show Directory
+   4. Delete File
+   5. Exit
+   Enter your choice: 5
+   Exiting...
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)   Page 11
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                                           Lab Course CS-305-MJ-P
+                                             Operating System-I
+ Duration: 3 Hours                                                                                  Maximum Marks: 35
+
+                                                        SLIP NO. 18
+   Q.No.       Question                                                                                         Marks
+
+               Write the program to simulate Preemptive Shortest Job First (SJF) scheduling. The
+               arrival time and first CPU burst for different n number of processes should be input
+    Q.1        to the algorithm. The next CPU burst should be generated randomly. The output                  [15 Marks]
+               should give Gantt chart, turnaround time and waiting time for each process. Also
+               find the average waiting time and turnaround time.
+
+               Write a C program to illustrate the concept of orphan process. Parent process
+               creates a child and terminates before child has finished its task. So child process
+    Q.2                                                                                                       [15 Marks]
+               becomes orphan process. (Use fork(), sleep(), getpid(), getppid())
+               (printed as "Q.3" in the question paper)
+
+    Q.3        Oral/Viva                                                                                      [5 Marks]
+
+ Q.1 Solution – Preemptive SJF (Shortest Remaining Time First)
+ File: slip18_q1_sjf_preemptive.c
+ Compile & run: gcc slip18_q1_sjf_preemptive.c -o slip18_q1_sjf_preemptive &&
+ ./slip18_q1_sjf_preemptive
+ Note: The process with the shortest remaining time runs at every time unit, so a newly arrived shorter job preempts the
+ running one.
+ Program
+   /*
+    * Slip 18 Q.1
+    * Preemptive Shortest Job First (Shortest Remaining Time First) scheduling.
+    * - arrival time and first CPU burst are given by the user
+    * - the next CPU burst of every process is generated randomly
+    * - output: Gantt chart, turnaround time and waiting time of each
+    *   process, average waiting time and average turnaround time
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <time.h>
+
+   #define MAX 20
+   #define GMAX 200
+
+   int main()
+   {
+       int n, i, curr = 0, done = 0, last = -1;
+       int pid[MAX], at[MAX], bt[MAX], rem[MAX], next_bt[MAX];
+       int ct[MAX], tat[MAX], wt[MAX];
+       int gp[GMAX], gs[GMAX], ge[GMAX], g = 0;       /* Gantt chart entries */
+       float total_wt = 0, total_tat = 0;
+
+        srand((unsigned) time(NULL));
+
+        printf("Enter the number of processes: ");
+        scanf("%d", &n);
+
+        for (i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            printf("Enter arrival time and first CPU burst of P%d: ", pid[i]);
+            scanf("%d %d", &at[i], &bt[i]);
+            rem[i] = bt[i];
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                        Page 12
+             next_bt[i] = rand() % 10 + 1;                       /* next CPU burst : 1 to 10 */
+        }
+
+        /* simulate one time unit at a time */
+        while (done < n) {
+            int sel = -1;
+
+             /* arrived process with the shortest remaining time */
+             for (i = 0; i < n; i++) {
+                 if (rem[i] > 0 && at[i] <= curr) {
+                     if (sel == -1 || rem[i] < rem[sel] ||
+                         (rem[i] == rem[sel] && at[i] < at[sel]))
+                         sel = i;
+                 }
+             }
+
+             /* who runs in this time unit (0 = idle) */
+             {
+                 int who = (sel == -1) ? 0 : pid[sel];
+
+                  if (g > 0 && gp[g - 1] == who && last == who) {
+                      ge[g - 1] = curr + 1;          /* extend the previous slot */
+                  } else {
+                      gp[g] = who;
+                      gs[g] = curr;
+                      ge[g] = curr + 1;
+                      g++;
+                  }
+                  last = who;
+             }
+
+             if (sel != -1) {
+                 rem[sel]--;
+                 if (rem[sel] == 0) {
+                     ct[sel] = curr + 1;
+                     tat[sel] = ct[sel] - at[sel];
+                     wt[sel] = tat[sel] - bt[sel];
+                     done++;
+                 }
+             }
+             curr++;
+        }
+
+        printf("\nProcess\tArrival\tBurst\tNext Burst\tCompletion\tTurnaround\tWaiting\n");
+        for (i = 0; i < n; i++) {
+            printf("P%d\t%d\t%d\t%d\t\t%d\t\t%d\t\t%d\n", pid[i], at[i], bt[i],
+                   next_bt[i], ct[i], tat[i], wt[i]);
+            total_wt += wt[i];
+            total_tat += tat[i];
+        }
+
+        printf("\nGantt Chart:\n");
+        for (i = 0; i < g; i++) {
+            if (gp[i] == 0)
+                 printf("| Idle ");
+            else
+                 printf("| P%-3d ", gp[i]);
+        }
+        printf("|\n");
+        for (i = 0; i < g; i++)
+            printf("%-7d", gs[i]);
+        printf("%d\n", ge[g - 1]);
+
+        printf("\nAverage Waiting Time    = %.2f\n", total_wt / n);
+        printf("Average Turnaround Time = %.2f\n", total_tat / n);
+        return 0;
+   }
+
+ Sample Output
+   Enter the number of processes: 4
+   Enter arrival time and first CPU burst of P1: 0 8
+   Enter arrival time and first CPU burst of P2: 1 4
+   Enter arrival time and first CPU burst of P3: 2 9
+   Enter arrival time and first CPU burst of P4: 3 5
+
+   Process Arrival Burst          Next Burst          Completion         Turnaround       Waiting
+   P1      0       8              8                   17                 17               9
+   P2      1       4              10                  5                  4                0
+   P3      2       9              8                   26                 24               15
+   P4      3       5              1                   10                 7                2
+   Gantt Chart:
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                      Page 13
+   | P1     | P2     | P4     | P1     | P3     |
+   0        1        5        10       17       26
+
+   Average Waiting Time    = 6.50
+   Average Turnaround Time = 13.00
+
+
+
+ Q.2 Solution – Orphan process
+ File: slip18_q2_orphan.c
+ Compile & run: gcc slip18_q2_orphan.c -o slip18_q2_orphan && ./slip18_q2_orphan
+ Note: After the parent exits, the child's parent PID changes to 1 (init/systemd) or to a subreaper process; on Ubuntu
+ desktop it may show a different PID such as that of systemd --user.
+ Program
+   /*
+    * Slip 18 Q.3 (Q.2 in other slips)
+    * Orphan process: the parent creates a child and terminates before the
+    * child has finished its task, so the child becomes an orphan and is
+    * adopted by init/systemd (its parent id changes).
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <unistd.h>
+   #include <sys/types.h>
+
+   int main()
+   {
+       pid_t pid;
+
+        setbuf(stdout, NULL);                        /* unbuffered output */
+
+        pid = fork();
+
+        if (pid < 0) {
+            perror("fork failed");
+            exit(1);
+        } else if (pid == 0) {
+            /* child process */
+            printf("Child : PID = %d, Parent PID = %d (before parent exits)\n",
+                   getpid(), getppid());
+            sleep(5);                      /* parent terminates meanwhile */
+            printf("Child : PID = %d, Parent PID = %d (after parent exited,"
+                   " now an orphan)\n", getpid(), getppid());
+            printf("Child : finished its task.\n");
+        } else {
+            /* parent process */
+            printf("Parent: PID = %d, created child with PID = %d\n",
+                   getpid(), pid);
+            sleep(1);
+            printf("Parent: terminating before the child finishes.\n");
+            exit(0);
+        }
+
+        return 0;
+   }
+
+ Sample Output
+   Parent: PID = 465, created child with PID = 466
+   Child : PID = 466, Parent PID = 465 (before parent exits)
+   Parent: terminating before the child finishes.
+   Child : PID = 466, Parent PID = 1 (after parent exited, now an orphan)
+   Child : finished its task.
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                           Page 14
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                                           Lab Course CS-305-MJ-P
+                                             Operating System-I
+ Duration: 3 Hours                                                                                Maximum Marks: 35
+
+                                                        SLIP NO. 19
+   Q.No.       Question                                                                                         Marks
+
+               Write the program to simulate Preemptive Priority scheduling. The arrival time and
+    Q.1        first CPU-burst and priority for different n number of processes should be input to         [15 Marks]
+               the algorithm. The next CPU-burst should be generated.
+
+               Write a program that demonstrates the use of nice() system call.
+    Q.2          After a child process is started using fork(), assign higher priority to the child        [15 Marks]
+                 using nice() system call
+
+    Q.3        Oral/Viva                                                                                    [5 Marks]
+
+ Q.1 Solution – Preemptive priority scheduling
+ File: slip19_q1_priority_preemptive.c
+ Compile & run: gcc slip19_q1_priority_preemptive.c -o
+ slip19_q1_priority_preemptive && ./slip19_q1_priority_preemptive
+ Note: A smaller priority number means a higher priority. The next CPU burst is generated randomly (1 to 10).
+ Program
+   /*
+    * Slip 19 Q.1
+    * Preemptive Priority scheduling (smaller number = higher priority).
+    * - arrival time, first CPU burst and priority are given by the user
+    * - the next CPU burst of every process is generated randomly
+    * - output: Gantt chart, turnaround time and waiting time of each
+    *   process, average waiting time and average turnaround time
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <time.h>
+
+   #define MAX 20
+   #define GMAX 200
+
+   int main()
+   {
+       int n, i, curr = 0, done = 0, last = -1;
+       int pid[MAX], at[MAX], bt[MAX], rem[MAX], pr[MAX], next_bt[MAX];
+       int ct[MAX], tat[MAX], wt[MAX];
+       int gp[GMAX], gs[GMAX], ge[GMAX], g = 0;       /* Gantt chart entries */
+       float total_wt = 0, total_tat = 0;
+
+        srand((unsigned) time(NULL));
+
+        printf("Enter the number of processes: ");
+        scanf("%d", &n);
+
+        for (i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            printf("Enter arrival time, first CPU burst and priority of P%d: ",
+                   pid[i]);
+            scanf("%d %d %d", &at[i], &bt[i], &pr[i]);
+            rem[i] = bt[i];
+            next_bt[i] = rand() % 10 + 1;          /* next CPU burst : 1 to 10 */
+        }
+
+        /* simulate one time unit at a time */
+        while (done < n) {
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                     Page 15
+             int sel = -1;
+
+             /* arrived process with the highest priority (smallest number) */
+             for (i = 0; i < n; i++) {
+                 if (rem[i] > 0 && at[i] <= curr) {
+                     if (sel == -1 || pr[i] < pr[sel] ||
+                         (pr[i] == pr[sel] && at[i] < at[sel]))
+                         sel = i;
+                 }
+             }
+
+             /* who runs in this time unit (0 = idle) */
+             {
+                 int who = (sel == -1) ? 0 : pid[sel];
+
+                  if (g > 0 && last == who) {
+                      ge[g - 1] = curr + 1;                      /* extend the previous slot */
+                  } else {
+                      gp[g] = who;
+                      gs[g] = curr;
+                      ge[g] = curr + 1;
+                      g++;
+                  }
+                  last = who;
+             }
+
+             if (sel != -1) {
+                 rem[sel]--;
+                 if (rem[sel] == 0) {
+                     ct[sel] = curr + 1;
+                     tat[sel] = ct[sel] - at[sel];
+                     wt[sel] = tat[sel] - bt[sel];
+                     done++;
+                 }
+             }
+             curr++;
+        }
+
+        printf("\nProcess\tArrival\tBurst\tPriority\tNext Burst\tCompletion\tTurnaround\tWaiting\n");
+        for (i = 0; i < n; i++) {
+            printf("P%d\t%d\t%d\t%d\t\t%d\t\t%d\t\t%d\t\t%d\n", pid[i], at[i],
+                   bt[i], pr[i], next_bt[i], ct[i], tat[i], wt[i]);
+            total_wt += wt[i];
+            total_tat += tat[i];
+        }
+
+        printf("\nGantt Chart:\n");
+        for (i = 0; i < g; i++) {
+            if (gp[i] == 0)
+                 printf("| Idle ");
+            else
+                 printf("| P%-3d ", gp[i]);
+        }
+        printf("|\n");
+        for (i = 0; i < g; i++)
+            printf("%-7d", gs[i]);
+        printf("%d\n", ge[g - 1]);
+
+        printf("\nAverage Waiting Time    = %.2f\n", total_wt / n);
+        printf("Average Turnaround Time = %.2f\n", total_tat / n);
+        return 0;
+   }
+
+ Sample Output
+   Enter the number of processes: 4
+   Enter arrival time, first CPU burst and priority of P1: 0 5 2
+   Enter arrival time, first CPU burst and priority of P2: 1 4 1
+   Enter arrival time, first CPU burst and priority of P3: 2 2 4
+   Enter arrival time, first CPU burst and priority of P4: 3 3 3
+
+   Process Arrival Burst          Priority            Next Burst         Completion       Turnaround   Waiting
+   P1      0       5              2                   7                  9                9            4
+   P2      1       4              1                   7                  5                4            0
+   P3      2       2              4                   6                  14               12           10
+   P4      3       3              3                   3                  12               9            6
+
+   Gantt Chart:
+   | P1   | P2       | P1     | P4     | P3     |
+   0      1          5        9        12       14
+
+   Average Waiting Time           = 5.00
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                   Page 16
+   Average Turnaround Time = 8.50
+
+
+
+ Q.2 Solution – nice() system call
+ File: slip19_q2_nice.c
+ Compile & run: gcc slip19_q2_nice.c -o slip19_q2_nice && ./slip19_q2_nice
+ Note: Increasing priority means lowering the nice value, which needs root rights. Compile with gcc slip19_q2_nice.c -o
+ nice_demo and run with sudo ./nice_demo . Without sudo, nice(-5) fails with 'Permission denied' and the program prints
+ that message.
+ Program
+   /*
+    * Slip 19 Q.2
+    * Demonstrates the nice() system call.
+    * After a child process is created with fork(), the child is given a
+    * higher priority using nice() (a smaller nice value = higher priority).
+    *
+    * NOTE: lowering the nice value needs root privileges, so run it as
+    *           sudo ./a.out
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <errno.h>
+   #include <unistd.h>
+   #include <sys/types.h>
+   #include <sys/wait.h>
+
+   int main()
+   {
+       pid_t pid;
+       int newnice;
+
+        setbuf(stdout, NULL);                        /* unbuffered output */
+
+        pid = fork();
+
+        if (pid < 0) {
+            perror("fork failed");
+            exit(1);
+        } else if (pid == 0) {
+            /* child process */
+            printf("Child : PID = %d, current nice value = %d\n",
+                   getpid(), nice(0));
+
+            errno = 0;
+            newnice = nice(-5);             /* -5 : increase the priority */
+            if (newnice == -1 && errno != 0) {
+                 perror("Child : nice failed (run the program with sudo)");
+            } else {
+                 printf("Child : nice(-5) done, new nice value = %d"
+                        " (higher priority)\n", newnice);
+            }
+        } else {
+            /* parent process */
+            printf("Parent: PID = %d, nice value = %d\n", getpid(), nice(0));
+            wait(NULL);
+            printf("Parent: child has finished.\n");
+        }
+
+        return 0;
+   }
+
+ Sample Output
+   Parent: PID = 460, nice value = 0
+   Child : PID = 461, current nice value = 0
+   Child : nice(-5) done, new nice value = -5 (higher priority)
+   Parent: child has finished.
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                     Page 17
+                                          Savitribai Phule Pune University
+                         T.Y.B.Sc.(C.S.) (NEP – 2020) SEM – V Practical Examination
+                                           Lab Course CS-305-MJ-P
+                                             Operating System-I
+ Duration: 3 Hours                                                                               Maximum Marks: 35
+
+                                                        SLIP NO. 20
+   Q.No.       Question                                                                                      Marks
+
+               Write a simulation program for disk scheduling using LOOK algorithm. Accept
+               total number of disk blocks, disk request string, and current head position from the
+               user. Display the list of requests in the order in which it is served. Also display the
+    Q.1        total number of head moments.                                                               [15 Marks]
+                   86, 147, 91, 177, 45, 12, 130
+                   Starting Head Position: 60
+                   Direction: Right
+
+               Write the simulation program to implement demand paging and show the page
+               scheduling and total number of page faults according to the LRU (using counter
+    Q.2                                                                                                    [15 Marks]
+               method) page replacement algorithm. Assume the memory of n frames.
+                  Reference String : 3,5,7,2,5,1,2,3,1,3,5,3,1,6,2
+
+    Q.3        Oral/Viva                                                                                   [5 Marks]
+
+ Q.1 Solution – Disk scheduling - LOOK
+ File: slip20_q1_look.c
+ Compile & run: gcc slip20_q1_look.c -o slip20_q1_look && ./slip20_q1_look
+ Note: Enter 1 for Right and 0 for Left when the direction is asked. Total head movement = (177-60) + (177-12) = 117 +
+ 165 = 282.
+ Program
+   /*
+    * Slip 20 Q.1
+    * Disk scheduling simulation using the LOOK algorithm.
+    * Request string : 86, 147, 91, 177, 45, 12, 130
+    * Starting head position : 60      Direction : Right
+    *
+    * The head moves in the given direction serving requests, goes only as
+    * far as the last request in that direction (not to the end of the disk),
+    * then reverses and serves the remaining requests.
+    */
+   #include <stdio.h>
+
+   #define MAX 50
+
+   int main()
+   {
+       int req[MAX], sorted[MAX], order[MAX];
+       int blocks, n, head, dir, i, j, k = 0, temp;
+       int total = 0, cur;
+
+        printf("Enter the total number of disk blocks: ");
+        scanf("%d", &blocks);
+
+        printf("Enter the number of requests: ");
+        scanf("%d", &n);
+
+        printf("Enter the disk request string: ");
+        for (i = 0; i < n; i++) {
+            scanf("%d", &req[i]);
+            if (req[i] < 0 || req[i] >= blocks) {
+                printf("Request %d is outside the disk (0 to %d).\n",
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                                    Page 18
+                         req[i], blocks - 1);
+                  return 1;
+             }
+             sorted[i] = req[i];
+        }
+
+        printf("Enter the current head position: ");
+        scanf("%d", &head);
+
+        printf("Enter the direction (1 = Right, 0 = Left): ");
+        scanf("%d", &dir);
+
+        /* sort the requests in ascending order */
+        for (i = 0; i < n - 1; i++) {
+            for (j = 0; j < n - i - 1; j++) {
+                if (sorted[j] > sorted[j + 1]) {
+                    temp = sorted[j];
+                    sorted[j] = sorted[j + 1];
+                    sorted[j + 1] = temp;
+                }
+            }
+        }
+
+        if (dir == 1) {
+            /* Right : requests >= head in ascending order, then the rest descending */
+            for (i = 0; i < n; i++)
+                 if (sorted[i] >= head)
+                     order[k++] = sorted[i];
+            for (i = n - 1; i >= 0; i--)
+                 if (sorted[i] < head)
+                     order[k++] = sorted[i];
+        } else {
+            /* Left : requests < head in descending order, then the rest ascending */
+            for (i = n - 1; i >= 0; i--)
+                 if (sorted[i] < head)
+                     order[k++] = sorted[i];
+            for (i = 0; i < n; i++)
+                 if (sorted[i] >= head)
+                     order[k++] = sorted[i];
+        }
+
+        /* calculate the head movements */
+        cur = head;
+        printf("\nOrder in which requests are served:\n%d", head);
+        for (i = 0; i < n; i++) {
+            total += (order[i] > cur) ? order[i] - cur : cur - order[i];
+            cur = order[i];
+            printf(" -> %d", order[i]);
+        }
+
+        printf("\n\nTotal number of head movements = %d\n", total);
+        return 0;
+   }
+
+ Sample Output
+   Enter the total number of disk blocks: 200
+   Enter the number of requests: 7
+   Enter the disk request string: 86 147 91 177 45 12 130
+   Enter the current head position: 60
+   Enter the direction (1 = Right, 0 = Left): 1
+
+   Order in which requests are served:
+   60 -> 86 -> 91 -> 130 -> 147 -> 177 -> 45 -> 12
+
+   Total number of head movements = 282
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                            Page 19
+ Q.2 Solution – Demand paging - LRU (counter method)
+ File: slip20_q2_lru.c
+ Compile & run: gcc slip20_q2_lru.c -o slip20_q2_lru && ./slip20_q2_lru
+ Note: Same question as Slip 16 Q.1. This sample run uses 4 frames; try 3 frames as well.
+ Program
+   /*
+    * Slip 20 Q.2
+    * Demand paging simulation using LRU (counter method) page replacement.
+    * Reference String : 3,5,7,2,5,1,2,3,1,3,5,3,1,6,2
+    */
+   #include <stdio.h>
+
+   #define MAX 50
+
+   int main()
+   {
+       int ref[] = {3, 5, 7, 2, 5, 1, 2, 3, 1, 3, 5, 3, 1, 6, 2};
+       int len = sizeof(ref) / sizeof(ref[0]);
+       int frames[MAX];      /* page held by each frame (-1 = empty)                        */
+       int counter[MAX];     /* time of last use of the page in each frame                  */
+       int n, i, j, faults = 0, clock = 0;
+
+        printf("Enter the number of frames: ");
+        scanf("%d", &n);
+
+        for (i = 0; i < n; i++) {
+            frames[i] = -1;
+            counter[i] = 0;
+        }
+
+        printf("\nReference String: ");
+        for (i = 0; i < len; i++)
+            printf("%d ", ref[i]);
+        printf("\n\nPage\tFrames");
+        for (i = 1; i < n; i++)
+            printf("\t");
+        printf("\tStatus\n");
+
+        for (i = 0; i < len; i++) {
+            int page = ref[i];
+            int found = -1;
+
+             clock++;
+
+             /* search the page in frames */
+             for (j = 0; j < n; j++) {
+                 if (frames[j] == page) {
+                     found = j;
+                     break;
+                 }
+             }
+
+             if (found != -1) {
+                 /* page hit: refresh its counter */
+                 counter[found] = clock;
+             } else {
+                 /* page fault */
+                 int victim = -1;
+
+                  faults++;
+
+                  /* use an empty frame if one exists */
+                  for (j = 0; j < n; j++) {
+                      if (frames[j] == -1) {
+                          victim = j;
+                          break;
+                      }
+                  }
+
+                  /* otherwise replace the least recently used page (smallest counter) */
+                  if (victim == -1) {
+                      victim = 0;
+                      for (j = 1; j < n; j++) {
+                          if (counter[j] < counter[victim])
+                              victim = j;
+                      }
+                  }
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)                                   Page 20
+                  frames[victim] = page;
+                  counter[victim] = clock;
+             }
+
+             printf("%d\t", page);
+             for (j = 0; j < n; j++) {
+                 if (frames[j] == -1)
+                      printf("-\t");
+                 else
+                      printf("%d\t", frames[j]);
+             }
+             printf("%s\n", (found != -1) ? "Hit" : "Page Fault");
+        }
+
+        printf("\nTotal number of page faults = %d\n", faults);
+        printf("Total number of page hits   = %d\n", len - faults);
+        return 0;
+   }
+
+ Sample Output
+   Enter the number of frames: 4
+
+   Reference String: 3 5 7 2 5 1 2 3 1 3 5 3 1 6 2
+
+   Page      Frames                                   Status
+   3         3         -          -         -         Page Fault
+   5         3         5          -         -         Page Fault
+   7         3         5          7         -         Page Fault
+   2         3         5          7         2         Page Fault
+   5         3         5          7         2         Hit
+   1         1         5          7         2         Page Fault
+   2         1         5          7         2         Hit
+   3         1         5          3         2         Page Fault
+   1         1         5          3         2         Hit
+   3         1         5          3         2         Hit
+   5         1         5          3         2         Hit
+   3         1         5          3         2         Hit
+   1         1         5          3         2         Hit
+   6         1         5          3         6         Page Fault
+   2         1         2          3         6         Page Fault
+
+   Total number of page faults = 8
+   Total number of page hits   = 7
+
+
+
+
+T.Y.B.Sc.(C.S.) OS-I Practical – Slips 16 to 20 (Ubuntu / gcc)        Page 21
+

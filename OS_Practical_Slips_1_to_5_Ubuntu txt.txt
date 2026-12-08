@@ -1,0 +1,820 @@
+                                    Operating System-I Practical
+T.Y.B.Sc. (Computer Science) — Ubuntu C Programs
+Slip Nos. 1 to 5
+
+Prepared from the uploaded Savitribai Phule Pune University CS-305-MJ-P Operating System-I practical slips. The
+programs are written in standard C and are suitable for compilation with GCC on Ubuntu/Linux.
+Ubuntu commands: gcc filename.c -o filename then ./filename
+
+Important source-data note: Slip 1 Q1 is reproduced as printed in the source. Its P2 row has Allocation A=5 and Max A=1, so the
+calculated Need A is -4. Slip 4 Q1's printed resource totals also do not match the allocation totals; therefore that program accepts the
+matrices from the user rather than silently changing the printed data.
+SLIP 1
+Q1 — Banker's Algorithm menu-driven program
+What the program does: Accept Available; display Allocation and Max; display Need matrix; display Available.
+Practical note: Enter Available as required by the program. The Allocation and Max matrices are the values printed on Slip 1.
+
+File name: slip1_q1_bankers.c
+
+Compile: gcc slip1_q1_bankers.c -o slip1_q1_bankers
+Run: ./slip1_q1_bankers
+ #include <stdio.h>
+
+ #define P 5
+ #define R 3
+
+ int main() {
+     int allocation[P][R] = {
+         {2,3,2},{4,0,0},{5,0,4},{4,3,3},{2,2,4}
+     };
+     int max[P][R] = {
+         {9,7,5},{5,2,2},{1,0,4},{4,4,4},{6,5,5}
+     };
+     int need[P][R], available[R];
+     int choice, i, j;
+
+     for (i = 0; i < P; i++)
+         for (j = 0; j < R; j++)
+             need[i][j] = max[i][j] - allocation[i][j];
+
+     printf("Enter Available resources (A B C): ");
+     scanf("%d%d%d", &available[0], &available[1], &available[2]);
+
+     do {
+         printf("\n--- BANKER'S ALGORITHM MENU ---\n");
+         printf("1. Accept Available\n");
+         printf("2. Display Allocation and Max\n");
+         printf("3. Display Need Matrix\n");
+         printf("4. Display Available\n");
+         printf("5. Exit\n");
+         printf("Enter choice: ");
+         scanf("%d", &choice);
+
+         switch (choice) {
+             case 1:
+                 printf("Enter Available resources (A B C): ");
+                 scanf("%d%d%d", &available[0], &available[1], &available[2]);
+                 break;
+             case 2:
+                 printf("\nProcess\tAllocation\tMax\n");
+                 for (i = 0; i < P; i++)
+                      printf("P%d\t%d %d %d\t\t%d %d %d\n", i,
+                             allocation[i][0], allocation[i][1], allocation[i][2],
+                             max[i][0], max[i][1], max[i][2]);
+                 break;
+             case 3:
+                 printf("\nNeed Matrix:\n");
+                 printf("Process\tA B C\n");
+                 for (i = 0; i < P; i++)
+                      printf("P%d\t%d %d %d\n", i, need[i][0], need[i][1], need[i][2]);
+                 break;
+             case 4:
+                 printf("Available: %d %d %d\n", available[0], available[1], available[2]);
+                 break;
+             case 5:
+                 printf("Exiting...\n");
+                 break;
+             default:
+                 printf("Invalid choice.\n");
+         }
+     } while (choice != 5);
+
+     return 0;
+ }
+SLIP 1
+Q2 — Shell with custom count command
+What the program does: Shell displays '$', tokenizes commands, creates a child process and executes commands. It
+additionally supports count c/w/l filename.
+Practical note: Examples: count c file.txt, count w file.txt, count l file.txt, ls, pwd, date, exit.
+
+File name: slip1_q2_shell.c
+
+Compile: gcc slip1_q2_shell.c -o slip1_q2_shell
+Run: ./slip1_q2_shell
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+ #include <sys/wait.h>
+
+ #define MAX 100
+
+ void count_file(char type, char *filename) {
+     FILE *fp = fopen(filename, "r");
+     int ch, chars = 0, words = 0, lines = 0, inword = 0;
+
+     if (!fp) {
+         perror("File");
+         return;
+     }
+
+     while ((ch = fgetc(fp)) != EOF) {
+         chars++;
+         if (ch == '\n')
+             lines++;
+         if (ch == ' ' || ch == '\n' || ch == '\t' || ch == '\r')
+             inword = 0;
+         else if (!inword) {
+             words++;
+             inword = 1;
+         }
+     }
+     fclose(fp);
+
+     if (type == 'c')
+         printf("Characters = %d\n", chars);
+     else if (type == 'w')
+         printf("Words = %d\n", words);
+     else if (type == 'l')
+         printf("Lines = %d\n", lines);
+ }
+
+ int main() {
+     char line[1024];
+     char *args[MAX];
+
+     while (1) {
+         printf("$ ");
+         fflush(stdout);
+
+          if (!fgets(line, sizeof(line), stdin))
+              break;
+
+          line[strcspn(line, "\n")] = '\0';
+          if (strlen(line) == 0)
+              continue;
+          if (strcmp(line, "exit") == 0)
+              break;
+
+          char temp[1024];
+          strcpy(temp, line);
+
+          int argc = 0;
+          char *token = strtok(temp, " \t");
+          while (token && argc < MAX - 1) {
+              args[argc++] = token;
+              token = strtok(NULL, " \t");
+          }
+          args[argc] = NULL;
+
+          if (argc == 3 && strcmp(args[0], "count") == 0 &&
+              (strcmp(args[1], "c") == 0 || strcmp(args[1], "w") == 0 ||
+               strcmp(args[1], "l") == 0)) {
+              count_file(args[1][0], args[2]);
+              continue;
+          }
+
+          pid_t pid = fork();
+        if (pid < 0) {
+            perror("fork");
+            continue;
+        }
+
+        if (pid == 0) {
+            execvp(args[0], args);
+            perror("Command");
+            exit(1);
+        } else {
+            wait(NULL);
+        }
+    }
+
+    return 0;
+}
+SLIP 2
+Q1 — Linked file allocation simulation
+What the program does: Enter number of disk blocks. A bit vector is randomly initialized; create files by allocating free
+blocks and display the linked block list and directory.
+Practical note: Menu: Show Bit Vector, Create New File, Show Directory, Exit.
+
+File name: slip2_q1_linked_allocation.c
+
+Compile: gcc slip2_q1_linked_allocation.c -o slip2_q1_linked_allocation
+Run: ./slip2_q1_linked_allocation
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
+
+ #define MAX_BLOCKS 1000
+ #define MAX_FILES 100
+
+ typedef struct {
+     char name[50];
+     int start;
+     int size;
+     int blocks[MAX_BLOCKS];
+ } File;
+
+ int main() {
+     int n, bit[MAX_BLOCKS], files = 0, choice, i, j, count;
+     File dir[MAX_FILES];
+
+     printf("Enter number of disk blocks: ");
+     scanf("%d", &n);
+     if (n <= 0 || n > MAX_BLOCKS) {
+         printf("Invalid number of blocks.\n");
+         return 0;
+     }
+
+     srand((unsigned)time(NULL));
+     for (i = 0; i < n; i++)
+         bit[i] = rand() % 2;
+
+     do {
+         printf("\n--- LINKED FILE ALLOCATION ---\n");
+         printf("1. Show Bit Vector\n");
+         printf("2. Create New File\n");
+         printf("3. Show Directory\n");
+         printf("4. Exit\n");
+         printf("Enter choice: ");
+         scanf("%d", &choice);
+
+         switch (choice) {
+             case 1:
+                 printf("Block: ");
+                 for (i = 0; i < n; i++)
+                     printf("%d ", i);
+                 printf("\nStatus:");
+                 for (i = 0; i < n; i++)
+                     printf(" %d", bit[i]);
+                 printf("\n(0 = free, 1 = allocated)\n");
+                 break;
+
+             case 2: {
+                 int size, free_count = 0;
+                 printf("Enter file name: ");
+                 scanf("%49s", dir[files].name);
+                 printf("Enter number of blocks required: ");
+                 scanf("%d", &size);
+
+                 for (i = 0; i < n; i++)
+                     if (bit[i] == 0) free_count++;
+
+                 if (size <= 0 || size > free_count) {
+                     printf("Not enough free blocks.\n");
+                     break;
+                 }
+                 dir[files].size = size;
+                 count = 0;
+                 for (i = 0; i < n && count < size; i++) {
+                     if (bit[i] == 0) {
+                          bit[i] = 1;
+                          dir[files].blocks[count++] = i;
+                     }
+                 }
+                 dir[files].start = dir[files].blocks[0];
+                 files++;
+                printf("File allocated successfully.\n");
+                printf("Linked blocks: ");
+                for (j = 0; j < size; j++) {
+                    printf("%d", dir[files-1].blocks[j]);
+                    if (j < size - 1) printf(" -> ");
+                }
+                printf(" -> NULL\n");
+                break;
+            }
+
+            case 3:
+                printf("\nFile\tStart\tBlocks\n");
+                if (files == 0)
+                    printf("No files.\n");
+                for (i = 0; i < files; i++) {
+                    printf("%s\t%d\t", dir[i].name, dir[i].start);
+                    for (j = 0; j < dir[i].size; j++) {
+                        printf("%d", dir[i].blocks[j]);
+                        if (j < dir[i].size - 1) printf(" -> ");
+                    }
+                    printf("\n");
+                }
+                break;
+
+            case 4:
+                printf("Exiting...\n");
+                break;
+            default:
+                printf("Invalid choice.\n");
+        }
+    } while (choice != 4);
+
+    return 0;
+}
+SLIP 2
+Q2 — FCFS disk scheduling
+What the program does: Accept total disk blocks, request string and current head position; display service order and
+total head movement.
+Practical note: Printed example: requests 55, 58, 39, 18, 90, 160, 150, 38, 184; start head 50.
+
+File name: slip2_q2_fcfs.c
+
+Compile: gcc slip2_q2_fcfs.c -o slip2_q2_fcfs
+Run: ./slip2_q2_fcfs
+ #include <stdio.h>
+ #include <stdlib.h>
+
+ int main() {
+     int n, head, i, total = 0;
+     int request[100];
+
+     printf("Enter total number of disk blocks: ");
+     scanf("%d", &n);
+     printf("Enter number of disk requests: ");
+     scanf("%d", &i);
+     if (i <= 0 || i > 100) return 0;
+
+     printf("Enter disk request string: ");
+     for (int j = 0; j < i; j++) {
+         scanf("%d", &request[j]);
+         if (request[j] < 0 || request[j] >= n) {
+             printf("Invalid request: %d\n", request[j]);
+             return 0;
+         }
+     }
+
+     printf("Enter current head position: ");
+     scanf("%d", &head);
+
+     printf("\nOrder served: %d", head);
+     for (int j = 0; j < i; j++) {
+         total += abs(head - request[j]);
+         head = request[j];
+         printf(" -> %d", head);
+     }
+     printf("\nTotal head movement = %d\n", total);
+
+     return 0;
+ }
+SLIP 3
+Q1 — Banker's algorithm: safety test
+What the program does: Calculate and display Need matrix and determine whether the system is in a safe state; display
+safe sequence.
+Practical note: Uses the Allocation, Max and Available snapshot printed on Slip 3.
+
+File name: slip3_q1_banker.c
+
+Compile: gcc slip3_q1_banker.c -o slip3_q1_banker
+Run: ./slip3_q1_banker
+ #include <stdio.h>
+
+ #define P 5
+ #define R 4
+
+ int main() {
+     int allocation[P][R] = {
+         {0,0,1,2},{1,0,0,0},{1,3,5,4},{0,6,3,2},{0,0,1,4}
+     };
+     int max[P][R] = {
+         {0,0,1,2},{1,7,5,0},{2,3,5,6},{0,6,5,2},{0,6,5,6}
+     };
+     int available[R] = {1,5,2,0};
+     int need[P][R], finish[P] = {0}, work[R];
+     int safe[P], count = 0, i, j, found;
+
+     for (i = 0; i < P; i++)
+         for (j = 0; j < R; j++)
+             need[i][j] = max[i][j] - allocation[i][j];
+
+     printf("Need Matrix:\n");
+     for (i = 0; i < P; i++) {
+         printf("P%d: ", i);
+         for (j = 0; j < R; j++)
+             printf("%d ", need[i][j]);
+         printf("\n");
+     }
+
+     for (j = 0; j < R; j++)
+         work[j] = available[j];
+
+     while (count < P) {
+         found = 0;
+         for (i = 0; i < P; i++) {
+             if (!finish[i]) {
+                 int possible = 1;
+                 for (j = 0; j < R; j++)
+                     if (need[i][j] > work[j])
+                         possible = 0;
+
+                  if (possible) {
+                      for (j = 0; j < R; j++)
+                          work[j] += allocation[i][j];
+                      safe[count++] = i;
+                      finish[i] = 1;
+                      found = 1;
+                  }
+             }
+         }
+         if (!found)
+             break;
+     }
+
+     if (count == P) {
+         printf("System is in SAFE state.\n");
+         printf("Safe sequence: ");
+         for (i = 0; i < P; i++) {
+              printf("P%d", safe[i]);
+              if (i < P - 1) printf(" -> ");
+         }
+         printf("\n");
+     } else {
+         printf("System is NOT in a safe state.\n");
+     }
+
+     return 0;
+ }
+SLIP 3
+Q2 — SSTF disk scheduling
+What the program does: Accept total disk blocks, request string and current head position; serve the nearest request
+each time and display total head movement.
+Practical note: Printed example: 98, 183, 37, 122, 14, 124, 65; start head 53.
+
+File name: slip3_q2_sstf.c
+
+Compile: gcc slip3_q2_sstf.c -o slip3_q2_sstf
+Run: ./slip3_q2_sstf
+ #include <stdio.h>
+ #include <stdlib.h>
+
+ int main() {
+     int blocks, n, head, request[100], done[100] = {0};
+     int total = 0, served = 0;
+
+     printf("Enter total number of disk blocks: ");
+     scanf("%d", &blocks);
+     printf("Enter number of requests: ");
+     scanf("%d", &n);
+     if (n <= 0 || n > 100) return 0;
+
+     printf("Enter disk request string: ");
+     for (int i = 0; i < n; i++) {
+         scanf("%d", &request[i]);
+         if (request[i] < 0 || request[i] >= blocks) {
+             printf("Invalid request: %d\n", request[i]);
+             return 0;
+         }
+     }
+
+     printf("Enter current head position: ");
+     scanf("%d", &head);
+
+     printf("\nOrder served: %d", head);
+     while (served < n) {
+         int best = -1, distance = 1000000;
+         for (int i = 0; i < n; i++) {
+             if (!done[i]) {
+                 int d = abs(head - request[i]);
+                 if (d < distance) {
+                     distance = d;
+                     best = i;
+                 }
+             }
+         }
+         done[best] = 1;
+         total += distance;
+         head = request[best];
+         printf(" -> %d", head);
+         served++;
+     }
+
+     printf("\nTotal head movement = %d\n", total);
+     return 0;
+ }
+SLIP 4
+Q1 — Menu-driven Banker's algorithm
+What the program does: Accept Allocation, Max and Available from the user; display Allocation/Max, calculate Need and
+display Available.
+Practical note: Menu follows the wording on Slip 4. The matrices are user-entered because the printed snapshot is internally
+inconsistent.
+
+File name: slip4_q1_banker_menu.c
+
+Compile: gcc slip4_q1_banker_menu.c -o slip4_q1_banker_menu
+Run: ./slip4_q1_banker_menu
+ #include <stdio.h>
+
+ #define P 5
+ #define R 3
+
+ int allocation[P][R], max[P][R], need[P][R], available[R];
+
+ void calculate_need() {
+     for (int i = 0; i < P; i++)
+         for (int j = 0; j < R; j++)
+             need[i][j] = max[i][j] - allocation[i][j];
+ }
+
+ void display_allocation_max() {
+     printf("\nProcess\tAllocation\tMax\n");
+     for (int i = 0; i < P; i++)
+         printf("P%d\t%d %d %d\t\t%d %d %d\n", i,
+                allocation[i][0], allocation[i][1], allocation[i][2],
+                max[i][0], max[i][1], max[i][2]);
+ }
+
+ int main() {
+     int choice;
+
+     printf("Enter Allocation matrix (5 x 3):\n");
+     for (int i = 0; i < P; i++) {
+         printf("P%d: ", i);
+         scanf("%d%d%d", &allocation[i][0], &allocation[i][1], &allocation[i][2]);
+     }
+
+     printf("Enter Max matrix (5 x 3):\n");
+     for (int i = 0; i < P; i++) {
+         printf("P%d: ", i);
+         scanf("%d%d%d", &max[i][0], &max[i][1], &max[i][2]);
+     }
+
+     printf("Enter Available resources (A B C): ");
+     scanf("%d%d%d", &available[0], &available[1], &available[2]);
+
+     calculate_need();
+
+     do {
+         printf("\n--- BANKER'S ALGORITHM MENU ---\n");
+         printf("1. Accept Available\n");
+         printf("2. Display Allocation, Max\n");
+         printf("3. Find Need and Display It\n");
+         printf("4. Display Available\n");
+         printf("5. Exit\n");
+         printf("Enter choice: ");
+         scanf("%d", &choice);
+
+         switch (choice) {
+             case 1:
+                 printf("Enter Available (A B C): ");
+                 scanf("%d%d%d", &available[0], &available[1], &available[2]);
+                 break;
+             case 2:
+                 display_allocation_max();
+                 break;
+             case 3:
+                 calculate_need();
+                 printf("\nNeed Matrix:\nProcess\tA B C\n");
+                 for (int i = 0; i < P; i++)
+                      printf("P%d\t%d %d %d\n", i, need[i][0], need[i][1], need[i][2]);
+                 break;
+             case 4:
+                 printf("Available: %d %d %d\n",
+                         available[0], available[1], available[2]);
+                 break;
+             case 5:
+                 printf("Exiting...\n");
+                 break;
+             default:
+                printf("Invalid choice.\n");
+        }
+    } while (choice != 5);
+
+    return 0;
+}
+SLIP 4
+Q2 — SCAN disk scheduling
+What the program does: Accept disk size, request string, head position and direction; display service order and total
+head movement.
+Practical note: Printed example: 82, 170, 43, 140, 24, 16, 190, 65; start 50; direction Left. Enter direction 0 for left.
+
+File name: slip4_q2_scan.c
+
+Compile: gcc slip4_q2_scan.c -o slip4_q2_scan
+Run: ./slip4_q2_scan
+ #include <stdio.h>
+ #include <stdlib.h>
+
+ void sort(int a[], int n) {
+     for (int i = 0; i < n - 1; i++)
+         for (int j = i + 1; j < n; j++)
+             if (a[i] > a[j]) {
+                 int t = a[i]; a[i] = a[j]; a[j] = t;
+             }
+ }
+
+ int main() {
+     int blocks, n, head, direction;
+     int request[100], left[100], right[100];
+     int nl = 0, nr = 0, total = 0;
+
+     printf("Enter total number of disk blocks: ");
+     scanf("%d", &blocks);
+     printf("Enter number of requests: ");
+     scanf("%d", &n);
+
+     printf("Enter disk request string: ");
+     for (int i = 0; i < n; i++)
+         scanf("%d", &request[i]);
+
+     printf("Enter starting head position: ");
+     scanf("%d", &head);
+     printf("Direction (1 = right, 0 = left): ");
+     scanf("%d", &direction);
+
+     for (int i = 0; i < n; i++) {
+         if (request[i] < head) left[nl++] = request[i];
+         else right[nr++] = request[i];
+     }
+
+     sort(left, nl);
+     sort(right, nr);
+
+     printf("\nOrder served: %d", head);
+
+     if (direction == 0) {
+         for (int i = nl - 1; i >= 0; i++) {
+              total += abs(head - left[i]);
+              head = left[i];
+              printf(" -> %d", head);
+         }
+         if (nr > 0) {
+              total += abs(head - 0);
+              head = 0;
+              printf(" -> %d", head);
+              for (int i = 0; i < nr; i++) {
+                  total += abs(head - right[i]);
+                  head = right[i];
+                  printf(" -> %d", head);
+              }
+         }
+     } else {
+         for (int i = 0; i < nr; i++) {
+              total += abs(head - right[i]);
+              head = right[i];
+              printf(" -> %d", head);
+         }
+         if (nl > 0) {
+              total += abs(head - (blocks - 1));
+              head = blocks - 1;
+              printf(" -> %d", head);
+              for (int i = nl - 1; i >= 0; i--) {
+                  total += abs(head - left[i]);
+                  head = left[i];
+                  printf(" -> %d", head);
+              }
+         }
+     }
+    printf("\nTotal head movement = %d\n", total);
+    return 0;
+}
+SLIP 5
+Q1 — FIFO page replacement
+What the program does: Simulate demand paging using FIFO page replacement; display frames/status and total page
+faults.
+Practical note: Reference string printed on Slip 5: 3,4,5,6,3,4,7,3,4,5,6,7,2,4,6. Enter number of frames.
+
+File name: slip5_q1_fifo.c
+
+Compile: gcc slip5_q1_fifo.c -o slip5_q1_fifo
+Run: ./slip5_q1_fifo
+ #include <stdio.h>
+
+ int main() {
+     int frames, ref[100], n;
+     int page[20], front = 0, count = 0, faults = 0;
+
+     printf("Enter number of frames: ");
+     scanf("%d", &frames);
+     if (frames <= 0 || frames > 20) return 0;
+
+     printf("Enter number of references: ");
+     scanf("%d", &n);
+     printf("Enter reference string: ");
+     for (int i = 0; i < n; i++)
+         scanf("%d", &ref[i]);
+
+     printf("\nPage\tFrames\t\tStatus\n");
+     for (int i = 0; i < n; i++) {
+         int found = 0;
+         for (int j = 0; j < count; j++)
+             if (page[j] == ref[i])
+                 found = 1;
+
+         if (!found) {
+             faults++;
+             if (count < frames) {
+                 page[count++] = ref[i];
+             } else {
+                 page[front] = ref[i];
+                 front = (front + 1) % frames;
+             }
+         }
+
+         printf("%d\t", ref[i]);
+         for (int j = 0; j < count; j++)
+             printf("%d ", page[j]);
+         printf("\t%s\n", found ? "Hit" : "Page Fault");
+     }
+
+     printf("\nTotal page faults = %d\n", faults);
+     printf("Total page references = %d\n", n);
+     return 0;
+ }
+SLIP 5
+Q2 — Resource Request Algorithm
+What the program does: Accept processes, resource types, total instances, Allocation and Max matrices; calculate Need
+and check whether a process request can be granted immediately and safely.
+Practical note: The program first checks Request <= Need and Request <= Available, then performs the safety test.
+
+File name: slip5_q2_resource_request.c
+
+Compile: gcc slip5_q2_resource_request.c -o slip5_q2_resource_request
+Run: ./slip5_q2_resource_request
+ #include <stdio.h>
+
+ #define MAXP 20
+ #define MAXR 10
+
+ int main() {
+     int p, r, total[MAXR], allocation[MAXP][MAXR], max[MAXP][MAXR];
+     int need[MAXP][MAXR], available[MAXR], request[MAXR];
+     int work[MAXR], finish[MAXP], pid;
+     int i, j, found, safe;
+
+     printf("Enter number of processes: ");
+     scanf("%d", &p);
+     printf("Enter number of resource types: ");
+     scanf("%d", &r);
+
+     printf("Enter total instances of each resource: ");
+     for (j = 0; j < r; j++) scanf("%d", &total[j]);
+
+     printf("Enter Allocation matrix:\n");
+     for (i = 0; i < p; i++)
+         for (j = 0; j < r; j++)
+             scanf("%d", &allocation[i][j]);
+
+     printf("Enter Max matrix:\n");
+     for (i = 0; i < p; i++)
+         for (j = 0; j < r; j++)
+             scanf("%d", &max[i][j]);
+
+     for (i = 0; i < p; i++)
+         for (j = 0; j < r; j++)
+             need[i][j] = max[i][j] - allocation[i][j];
+
+     for (j = 0; j < r; j++) {
+         int allocated = 0;
+         for (i = 0; i < p; i++) allocated += allocation[i][j];
+         available[j] = total[j] - allocated;
+     }
+
+     printf("\nNeed Matrix:\n");
+     for (i = 0; i < p; i++) {
+         printf("P%d: ", i);
+         for (j = 0; j < r; j++) printf("%d ", need[i][j]);
+         printf("\n");
+     }
+
+     printf("\nEnter process number making request (0 to %d): ", p - 1);
+     scanf("%d", &pid);
+     printf("Enter request vector: ");
+     for (j = 0; j < r; j++) scanf("%d", &request[j]);
+
+     for (j = 0; j < r; j++) {
+         if (request[j] > need[pid][j]) {
+             printf("Request cannot be granted: exceeds process need.\n");
+             return 0;
+         }
+         if (request[j] > available[j]) {
+             printf("Request cannot be granted immediately: resources unavailable.\n");
+             return 0;
+         }
+     }
+
+     for (j = 0; j < r; j++) {
+         available[j] -= request[j];
+         allocation[pid][j] += request[j];
+         need[pid][j] -= request[j];
+     }
+
+     for (j = 0; j < r; j++) work[j] = available[j];
+     for (i = 0; i < p; i++) finish[i] = 0;
+
+     do {
+         found = 0;
+         for (i = 0; i < p; i++) {
+            if (!finish[i]) {
+                int possible = 1;
+                for (j = 0; j < r; j++)
+                    if (need[i][j] > work[j]) possible = 0;
+
+                if (possible) {
+                    for (j = 0; j < r; j++)
+                        work[j] += allocation[i][j];
+                    finish[i] = 1;
+                    found = 1;
+                }
+            }
+        }
+    } while (found);
+
+    safe = 1;
+    for (i = 0; i < p; i++)
+        if (!finish[i]) safe = 0;
+
+    if (safe)
+         printf("Request can be granted safely.\n");
+    else
+         printf("Request cannot be granted because it makes the system unsafe.\n");
+
+    return 0;
+}
+

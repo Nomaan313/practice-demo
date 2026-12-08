@@ -1,0 +1,1375 @@
+                           Operating System-I Practical Programs
+                                      T.Y.B.Sc. (Computer Science) — Lab Course CS-305-MJ-P
+
+                                             Slip Nos. 21 to 30 | Ubuntu / Linux C Programs
+
+Format: Each slip reproduces the question in a table first, followed by the corresponding Ubuntu-compatible C program with proper indentation.
+
+Ubuntu compile: gcc -std=gnu11 filename.c -o filename                 Run: ./filename
+SLIP 21
+                    Duration                   3 Hours                         Maximum Marks               35
+
+
+  Question     Question as given in the slip                                                                                     Marks
+
+  Q.1          Write the simulation program for demand paging and show the page scheduling and total number of page faults       15 Marks
+               according the MFU page replacement algorithm. Assume the memory of n frames.
+
+               Reference String: 8, 5, 7, 8, 5, 7, 2, 3, 7, 3, 5, 9, 4, 6, 2
+
+  Q.2          Write a program that demonstrates the use of nice() system call. After a child process is started using fork(),   15 Marks
+               assign higher priority to the child using nice() system call.
+
+  Q.3          Oral/Viva                                                                                                         05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip21_q1_mfu.c
+Compile: gcc -std=gnu11 slip21_q1_mfu.c -o slip21_q1_mfu
+Run: ./slip21_q1_mfu
+#include <stdio.h>
+#define MAX 100
+int main() {
+    int ref[]= {
+        8,5,7,8,5,7,2,3,7,3,5,9,4,6,2
+    }
+    ;
+    int n=sizeof(ref)/sizeof(ref[0]), f, frame[MAX], freq[MAX]= {
+        0
+    }
+    , age[MAX]= {
+        0
+    }
+    ;
+    int faults=0, time=0;
+    printf("Enter number of frames: ");
+    scanf("%d",&f);
+    if(f<=0 || f>MAX) return 0;
+    for(int i=0;i<f;i++) frame[i]=-1;
+    printf("\nPage\tFrames\t\tStatus\n");
+    for(int p=0;p<n;p++) {
+        int hit=-1, pos=-1, minAge=1000000;
+        for(int i=0;i<f;i++) if(frame[i]==ref[p]) hit=i;
+        if(hit!=-1) {
+            freq[hit]++;
+            age[hit]=++time;
+            printf("%d\t",ref[p]);
+        } else {
+            faults++;
+            for(int i=0;i<f;i++) if(frame[i]==-1) {
+                 pos=i;
+                 break;
+            }
+            if(pos==-1) {
+                 int minFreq=1000000;
+                 for(int i=0;i<f;i++) {
+                     if(freq[i]<minFreq || (freq[i]==minFreq && age[i]<minAge)) {
+                         minFreq=freq[i];
+                         minAge=age[i];
+                         pos=i;
+                     }
+                 }
+            }
+            frame[pos]=ref[p];
+            freq[pos]=1;
+            age[pos]=++time;
+            printf("%d\t",ref[p]);
+        }
+        for(int i=0;i<f;i++) printf("%d ",frame[i]);
+        printf("\t%s\n",hit!=-1?"Hit":"Page Fault");
+    }
+    printf("\nTotal Page Faults = %d\n",faults);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip21_q2_nice.c
+Compile: gcc -std=gnu11 slip21_q2_nice.c -o slip21_q2_nice
+Run: ./slip21_q2_nice
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <sys/resource.h>
+#include <errno.h>
+#include <stdlib.h>
+int main() {
+    pid_t pid=fork();
+    if(pid<0) {
+        perror("fork");
+        return 1;
+    }
+    if(pid==0) {
+        errno=0;
+        int old=getpriority(PRIO_PROCESS,0);
+        int result=nice(-5);
+        if(result==-1 && errno!=0) {
+            perror("nice(-5)");
+            printf("Higher priority may require running the program with sudo.\n");
+        }
+        printf("Child PID: %d\n",getpid());
+        printf("Nice value before: %d\n",old);
+        printf("Nice value after: %d\n",getpriority(PRIO_PROCESS,0));
+        for(volatile long i=0;i<100000000;i++);
+        exit(0);
+    } else {
+        printf("Parent PID: %d\n",getpid());
+        wait(NULL);
+        printf("Child completed.\n");
+    }
+    return 0;
+}
+SLIP 22
+                    Duration                 3 Hours                     Maximum Marks                   35
+
+
+  Question     Question as given in the slip                                                                                     Marks
+
+  Q.1          Write a program to simulate Linked file allocation method. Assume disk with ‘n’ number of blocks. Give value of   15 Marks
+               ‘n’ as input. Randomly mark some block as allocated and accordingly maintain the list of free blocks. Write
+               menu driven program with menu options as mentioned below and implement each option.
+               a. Show Bit Vector
+               b. Create New File
+               c. Show Directory
+               d. Delete File
+               e. Exit
+
+  Q.2          Write the program to simulate Non-preemptive Priority scheduling. The arrival time and first CPU-burst for        15 Marks
+               different n number of processes should be input to the algorithm. The next CPU-burst should be generated
+               randomly. The output should give Gantt chart, turnaround time and waiting time for each process. Also find the
+               average waiting time and turnaround time.
+
+  Q.3          Oral/Viva                                                                                                         05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip22_q1_linked.c
+Compile: gcc -std=gnu11 slip22_q1_linked.c -o slip22_q1_linked
+Run: ./slip22_q1_linked
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#define MAX 200
+typedef struct {
+    char name[30];
+    int blocks[MAX];
+    int count;
+}
+File;
+int main() {
+    int n, bit[MAX], used=0, ch, k, b;
+    File files[50];
+    int nf=0;
+    srand((unsigned)time(NULL));
+    printf("Enter number of disk blocks: ");
+    scanf("%d",&n);
+    if(n<=0||n>MAX) return 0;
+    for(int i=0;i<n;i++) {
+        bit[i]=rand()%2;
+        used+=bit[i];
+    } while(1) {
+        printf("\n1.Show Bit Vector\n2.Create New File\n3.Show Directory\n4.Delete File\n5.Exit\nChoice: ");
+        scanf("%d",&ch);
+        if(ch==1) {
+            for(int i=0;i<n;i++) printf("%d ",bit[i]);
+            printf("\n");
+        } else if(ch==2) {
+            if(nf>=50) {
+                 printf("Directory full.\n");
+                 continue;
+            }
+            printf("Enter file name: ");
+            scanf("%29s",files[nf].name);
+            printf("Enter number of blocks: ");
+            scanf("%d",&k);
+            if(k<=0) {
+                 printf("Invalid size.\n");
+                 continue;
+            }
+            int freec=0;
+            for(int i=0;i<n;i++) if(!bit[i]) freec++;
+            if(k>freec) {
+                 printf("Not enough free blocks.\n");
+                 continue;
+            }
+            files[nf].count=0;
+            for(int i=0;i<n && files[nf].count<k;i++) if(!bit[i]) {
+                 bit[i]=1;
+                 files[nf].blocks[files[nf].count++]=i;
+            }
+            nf++;
+            printf("File created successfully.\n");
+        } else if(ch==3) {
+            printf("\nFile\tLinked Blocks\n");
+            for(int i=0;i<nf;i++) {
+                 printf("%s\t",files[i].name);
+                 for(int j=0;j<files[i].count;j++) printf("%d->",files[i].blocks[j]);
+                printf("NULL\n");
+            }
+        } else if(ch==4) {
+            char name[30];
+            int found=-1;
+            printf("Enter file name to delete: ");
+            scanf("%29s",name);
+            for(int i=0;i<nf;i++) if(!strcmp(files[i].name,name)) {
+                found=i;
+                break;
+            }
+            if(found==-1) printf("File not found.\n");
+            else {
+                for(int j=0;j<files[found].count;j++) bit[files[found].blocks[j]]=0;
+                for(int i=found;i<nf-1;i++) files[i]=files[i+1];
+                nf--;
+                printf("File deleted.\n");
+            }
+        } else if(ch==5) break;
+        else printf("Invalid choice.\n");
+    }
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip22_q2_priority_np.c
+Compile: gcc -std=gnu11 slip22_q2_priority_np.c -o slip22_q2_priority_np
+Run: ./slip22_q2_priority_np
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,total,ct,tat,wt,pr,done;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,time=0,done=0;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        printf("P%d Priority (smaller = higher): ",i+1);
+        scanf("%d",&p[i].pr);
+        p[i].next=1+rand()%9;
+        p[i].total=p[i].first+p[i].next;
+        p[i].done=0;
+    }
+    printf("\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++) printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    while(done<n) {
+        int x=-1;
+        for(int i=0;i<n;i++) if(!p[i].done && p[i].at<=time && (x==-1||p[i].pr<p[x].pr||(p[i].pr==p[x].pr&&p[i].at<p[x].at))) x=i;
+        if(x==-1) {
+            time++;
+            continue;
+        }
+        printf("| P%d ",p[x].id);
+        time+=p[x].total;
+        p[x].ct=time;
+        p[x].tat=time-p[x].at;
+        p[x].wt=p[x].tat-p[x].total;
+        p[x].done=1;
+        done++;
+    }
+    printf("|\n\nPID\tAT\tBurst\tPri\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].total,p[i].pr,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+SLIP 23
+                    Duration                 3 Hours                      Maximum Marks                  35
+
+
+  Question     Question as given in the slip                                                                                    Marks
+
+  Q.1          Implement the C program to accept n integers to be sorted. Main function creates child process using fork        15 Marks
+               system call. Parent process sorts the integers using bubble sort and waits for child process using wait system
+               call. Child process sorts the integers using insertion sort.
+
+  Q.2          Write the program to simulate Non-preemptive Shortest Job First (SJF) scheduling. The arrival time and first     15 Marks
+               CPU-burst for different n number of processes should be input to the algorithm. The next CPU-burst should be
+               generated randomly. The output should give Gantt chart, turnaround time and waiting time for each process.
+               Also find the average waiting time and turnaround time.
+
+  Q.3          Oral/Viva                                                                                                        05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip23_q1_fork_sort.c
+Compile: gcc -std=gnu11 slip23_q1_fork_sort.c -o slip23_q1_fork_sort
+Run: ./slip23_q1_fork_sort
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <stdlib.h>
+void bubble(int a[],int n) {
+    for(int i=0;i<n-1;i++)for(int j=0;j<n-i-1;j++)if(a[j]>a[j+1]) {
+        int t=a[j];
+        a[j]=a[j+1];
+        a[j+1]=t;
+    }
+}
+void insertion(int a[],int n) {
+    for(int i=1;i<n;i++) {
+        int x=a[i],j=i-1;
+        while(j>=0&&a[j]>x) {
+            a[j+1]=a[j];
+            j--;
+        }
+        a[j+1]=x;
+    }
+}
+void print(int a[],int n) {
+    for(int i=0;i<n;i++)printf("%d ",a[i]);
+    printf("\n");
+}
+int main() {
+    int n,a[100];
+    printf("Enter n: ");
+    scanf("%d",&n);
+    printf("Enter %d integers: ",n);
+    for(int i=0;i<n;i++)scanf("%d",&a[i]);
+    pid_t pid=fork();
+    if(pid<0) {
+        perror("fork");
+        return 1;
+    }
+    if(pid>0) {
+        bubble(a,n);
+        printf("Parent - Bubble Sort: ");
+        print(a,n);
+        wait(NULL);
+    } else {
+        insertion(a,n);
+        printf("Child - Insertion Sort: ");
+        print(a,n);
+    }
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip23_q2_sjf_np.c
+Compile: gcc -std=gnu11 slip23_q2_sjf_np.c -o slip23_q2_sjf_np
+Run: ./slip23_q2_sjf_np
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,total,ct,tat,wt,done;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,time=0,done=0;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        p[i].next=1+rand()%9;
+        p[i].total=p[i].first+p[i].next;
+        p[i].done=0;
+    }
+    printf("\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++)printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    while(done<n) {
+        int x=-1;
+        for(int i=0;i<n;i++)if(!p[i].done&&p[i].at<=time&&(x==-1||p[i].total<p[x].total||(p[i].total==p[x].total&&p[i].at<p[x].at)))x=i;
+        if(x==-1) {
+            time++;
+            continue;
+        }
+        printf("| P%d ",p[x].id);
+        time+=p[x].total;
+        p[x].ct=time;
+        p[x].tat=time-p[x].at;
+        p[x].wt=p[x].tat-p[x].total;
+        p[x].done=1;
+        done++;
+    }
+    printf("|\n");
+    printf("\nPID\tAT\tBurst\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].total,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+SLIP 24
+                    Duration                3 Hours                      Maximum Marks                  35
+
+
+  Question     Question as given in the slip                                                                                     Marks
+
+  Q.1          Write the program to simulate Round Robin (RR) scheduling. The arrival time and first CPU-burst for different n   15 Marks
+               number of processes should be input to the algorithm. Also give the time quantum as input. The next CPU burst
+               should be generated randomly. The output should give Gantt chart, turnaround time and waiting time for each
+               process. Also find the average waiting time and turnaround time.
+
+  Q.2          Implement the C program that accepts an integer array. Main function forks child process. Parent process sorts    15 Marks
+               an integer array and passes the sorted array to child process through the command line arguments of execve()
+               system call. The child process uses execve() system call to load new program that uses this sorted array for
+               performing the binary search the particular item in the array.
+
+  Q.3          Oral/Viva                                                                                                         05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip24_q1_rr.c
+Compile: gcc -std=gnu11 slip24_q1_rr.c -o slip24_q1_rr
+Run: ./slip24_q1_rr
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,burst,rem,ct,tat,wt,done;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,q,time=0,done=0,completed[MAX]= {
+        0
+    }
+    ,queue[MAX*20],front=0,rear=0,inQ[MAX]= {
+        0
+    }
+    ;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        p[i].next=1+rand()%9;
+        p[i].burst=p[i].first+p[i].next;
+        p[i].rem=p[i].burst;
+    }
+    printf("Enter Time Quantum: ");
+    scanf("%d",&q);
+    if(q<=0)return 0;
+    printf("\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++)printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    while(done<n) {
+        for(int i=0;i<n;i++)if(!completed[i]&&!inQ[i]&&p[i].at<=time) {
+            queue[rear++]=i;
+            inQ[i]=1;
+        }
+        if(front==rear) {
+            time++;
+            continue;
+        }
+        int x=queue[front++];
+        inQ[x]=0;
+        int run=p[x].rem<q?p[x].rem:q;
+        printf("| P%d ",p[x].id);
+        p[x].rem-=run;
+        time+=run;
+        for(int i=0;i<n;i++)if(!completed[i]&&!inQ[i]&&p[i].at<=time&&i!=x) {
+            queue[rear++]=i;
+            inQ[i]=1;
+        }
+        if(p[x].rem==0) {
+            completed[x]=1;
+            p[x].ct=time;
+            p[x].tat=time-p[x].at;
+            p[x].wt=p[x].tat-p[x].burst;
+            done++;
+        } else {
+            queue[rear++]=x;
+            inQ[x]=1;
+        }
+    }
+    printf("|\n\nPID\tAT\tBurst\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].burst,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip24_q2_execve_binary.c
+Compile: gcc -std=gnu11 slip24_q2_execve_binary.c -o slip24_q2_execve_binary
+Run: ./slip24_q2_execve_binary
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <string.h>
+int main(int argc,char *argv[]) {
+    if(argc>1 && strcmp(argv[1],"child")==0) {
+        int n=atoi(argv[2]), target=atoi(argv[3]);
+        int a[100];
+        for(int i=0;i<n;i++) a[i]=atoi(argv[i+4]);
+        int l=0,r=n-1,found=-1;
+        while(l<=r) {
+            int m=(l+r)/2;
+            if(a[m]==target) {
+                 found=m;
+                 break;
+            }
+            if(a[m]<target)l=m+1;
+            else r=m-1;
+        }
+        printf("Child process (execve): Sorted array: ");
+        for(int i=0;i<n;i++)printf("%d ",a[i]);
+        printf("\nSearching for %d\n",target);
+        if(found!=-1)printf("Item found at index %d\n",found);
+        else printf("Item not found\n");
+        return 0;
+    }
+    int n,a[100],target;
+    printf("Enter n: ");
+    scanf("%d",&n);
+    printf("Enter array: ");
+    for(int i=0;i<n;i++)scanf("%d",&a[i]);
+    for(int i=0;i<n-1;i++)for(int j=0;j<n-i-1;j++)if(a[j]>a[j+1]) {
+        int t=a[j];
+        a[j]=a[j+1];
+        a[j+1]=t;
+    }
+    printf("Enter item to search: ");
+    scanf("%d",&target);
+    pid_t pid=fork();
+    if(pid<0) {
+        perror("fork");
+        return 1;
+    }
+    if(pid==0) {
+        char *args[105];
+        char nbuf[20],tbuf[20],abuf[100][20];
+        sprintf(nbuf,"%d",n);
+        sprintf(tbuf,"%d",target);
+        args[0]=argv[0];
+        args[1]="child";
+        args[2]=nbuf;
+        args[3]=tbuf;
+        for(int i=0;i<n;i++) {
+            sprintf(abuf[i],"%d",a[i]);
+            args[i+4]=abuf[i];
+        }
+        args[n+4]=NULL;
+        execve(argv[0],args,NULL);
+        perror("execve");
+        exit(1);
+    } else {
+        wait(NULL);
+        printf("Parent: sorted array passed to child through execve().\n");
+    }
+    return 0;
+}
+SLIP 25
+                    Duration                3 Hours                      Maximum Marks                  35
+
+
+  Question     Question as given in the slip                                                                                  Marks
+
+  Q.1          Write a C program to illustrate the concept of orphan process. Parent process creates a child and terminates   15 Marks
+               before child has finished its task. So child process becomes orphan process. (Use fork(), sleep(), getpid(),
+               getppid())
+
+  Q.2          Write a C program that behaves like a shell which displays the command prompt ‘$’. It accepts the command,     15 Marks
+               tokenize the command line and execute it by creating the child process. Also implement the additional
+               command ‘search’ as:
+               a. $ search f filename pattern : It will search the first occurrence of pattern in the given file
+               b. $ search a filename pattern : It will search all the occurrence of pattern in the given file
+               c. $ search c filename pattern : It will count the number of occurrence of pattern in the given file
+
+  Q.3          Oral/Viva                                                                                                      05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip25_q1_orphan.c
+Compile: gcc -std=gnu11 slip25_q1_orphan.c -o slip25_q1_orphan
+Run: ./slip25_q1_orphan
+#include <stdio.h>
+#include <unistd.h>
+#include <stdlib.h>
+int main() {
+    pid_t pid=fork();
+    if(pid<0) {
+        perror("fork");
+        return 1;
+    }
+    if(pid==0) {
+        printf("Child PID before parent exits: %d\n",getpid());
+        printf("Parent PID before parent exits: %d\n",getppid());
+        sleep(5);
+        printf("Child PID: %d\n",getpid());
+        printf("Parent PID after parent exits: %d\n",getppid());
+        printf("Child has become an orphan process.\n");
+    } else {
+        printf("Parent PID: %d\n",getpid());
+        printf("Parent is terminating before child finishes.\n");
+        exit(0);
+    }
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip25_q2_shell_search.c
+Compile: gcc -std=gnu11 slip25_q2_shell_search.c -o slip25_q2_shell_search
+Run: ./slip25_q2_shell_search
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#define MAX 1024
+void search_file(char *mode,char *file,char *pattern) {
+    FILE *fp=fopen(file,"r");
+    if(!fp) {
+        perror("file");
+        return;
+    }
+    char line[MAX];
+    int lineNo=0,count=0,first=1;
+    while(fgets(line,sizeof(line),fp)) {
+        lineNo++;
+        char *p=line;
+        while((p=strstr(p,pattern))) {
+            count++;
+            if(strcmp(mode,"f")==0) {
+                 printf("First occurrence: line %d, position %ld\n",lineNo,(long)(p-line)+1);
+                 fclose(fp);
+                 return;
+            }
+            if(strcmp(mode,"a")==0)printf("Occurrence: line %d, position %ld\n",lineNo,(long)(p-line)+1);
+            p+=strlen(pattern);
+            first=0;
+        }
+    }
+    if(strcmp(mode,"c")==0)printf("Number of occurrences = %d\n",count);
+    else if(strcmp(mode,"a")==0 && count==0)printf("Pattern not found.\n");
+    else if(strcmp(mode,"f")==0 && count==0)printf("Pattern not found.\n");
+    fclose(fp);
+}
+int main() {
+    char line[MAX];
+    while(1) {
+        printf("$ ");
+        fflush(stdout);
+        if(!fgets(line,sizeof(line),stdin))break;
+        line[strcspn(line,"\n")]=0;
+        if(!*line)continue;
+        if(strcmp(line,"exit")==0)break;
+        char copy[MAX];
+        strcpy(copy,line);
+        char *cmd=strtok(copy," ");
+        if(cmd && strcmp(cmd,"search")==0) {
+            char *m=strtok(NULL," "),*f=strtok(NULL," "),*p=strtok(NULL,"");
+            if(m&&f&&p)search_file(m,f,p);
+            else printf("Usage: search f/a/c filename pattern\n");
+            continue;
+        }
+        char *args[64];
+        int ac=0;
+        char *t=strtok(line," ");
+        while(t&&ac<63) {
+            args[ac++]=t;
+            t=strtok(NULL," ");
+        }
+        args[ac]=NULL;
+        pid_t pid=fork();
+        if(pid==0) {
+            execvp(args[0],args);
+            perror("exec");
+            exit(1);
+        } else if(pid>0)wait(NULL);
+        else perror("fork");
+    }
+    return 0;
+}
+SLIP 26
+                     Duration                  3 Hours                         Maximum Marks              35
+
+
+  Question     Question as given in the slip                                                                                     Marks
+
+  Q.1          Write the program to simulate Preemptive Priority scheduling. The arrival time and first CPU-burst and priority   15 Marks
+               for different n number of processes should be input to the algorithm. The next CPU-burst should be generated
+
+  Q.2          Write the simulation program for demand paging and show the page scheduling and total number of page faults       15 Marks
+               according the FIFO page replacement algorithm. Assume the memory of n frames.
+
+               Reference String: 3, 4, 5, 6, 3, 4, 7, 3, 4, 5, 6, 7, 2, 4, 6
+
+  Q.3          Oral/Viva                                                                                                         05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip26_q1_preemptive_priority.c
+Compile: gcc -std=gnu11 slip26_q1_preemptive_priority.c -o slip26_q1_preemptive_priority
+Run: ./slip26_q1_preemptive_priority
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,burst,rem,pr,ct,tat,wt;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,time=0,done=0;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        printf("P%d Priority (smaller=higher): ",i+1);
+        scanf("%d",&p[i].pr);
+        p[i].next=1+rand()%9;
+        p[i].burst=p[i].first+p[i].next;
+        p[i].rem=p[i].burst;
+    }
+    printf("\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++)printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    while(done<n) {
+        int x=-1;
+        for(int i=0;i<n;i++)if(p[i].rem>0&&p[i].at<=time&&(x==-1||p[i].pr<p[x].pr||(p[i].pr==p[x].pr&&p[i].at<p[x].at)))x=i;
+        if(x==-1) {
+            time++;
+            continue;
+        }
+        printf("|P%d ",p[x].id);
+        p[x].rem--;
+        time++;
+        if(p[x].rem==0) {
+            p[x].ct=time;
+            p[x].tat=time-p[x].at;
+            p[x].wt=p[x].tat-p[x].burst;
+            done++;
+        }
+    }
+    printf("|\n\nPID\tAT\tBurst\tPri\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].burst,p[i].pr,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip26_q2_fifo.c
+Compile: gcc -std=gnu11 slip26_q2_fifo.c -o slip26_q2_fifo
+Run: ./slip26_q2_fifo
+#include <stdio.h>
+int main() {
+    int ref[]= {
+        3,4,5,6,3,4,7,3,4,5,6,7,2,4,6
+    }
+    ,n=15,f,frame[20],ptr=0,faults=0;
+    printf("Enter number of frames: ");
+    scanf("%d",&f);
+    if(f<=0||f>20)return 0;
+    for(int i=0;i<f;i++)frame[i]=-1;
+    printf("\nPage\tFrames\t\tStatus\n");
+    for(int k=0;k<n;k++) {
+        int hit=0;
+        for(int i=0;i<f;i++)if(frame[i]==ref[k])hit=1;
+        if(!hit) {
+            frame[ptr]=ref[k];
+            ptr=(ptr+1)%f;
+            faults++;
+        }
+        printf("%d\t",ref[k]);
+        for(int i=0;i<f;i++)printf("%d ",frame[i]);
+        printf("\t%s\n",hit?"Hit":"Page Fault");
+    }
+    printf("\nTotal Page Faults = %d\n",faults);
+    return 0;
+}
+SLIP 27
+                    Duration                   3 Hours                         Maximum Marks               35
+
+
+  Question     Question as given in the slip                                                                                       Marks
+
+  Q.1          Write a simulation program for disk scheduling using SSTF algorithm. Accept total number of disk blocks, disk       15 Marks
+               request string, and current head position from the user. Display the list of requests in the order in which it is
+               served. Also display the total number of head moments.
+
+               30, 10, 60, 95, 120, 150, 175
+               Start Head Position: 50
+
+  Q.2          Write the simulation program to implement demand paging and show the page scheduling and total number of            15 Marks
+               page faults according to the LRU (using counter method) page replacement algorithm. Assume the memory of
+               n frames.
+
+               Reference String: 3, 5, 7, 2, 5, 1, 2, 3, 1, 5, 5, 3, 1, 6, 2
+
+  Q.3          Oral/Viva                                                                                                           05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip27_q1_sstf.c
+Compile: gcc -std=gnu11 slip27_q1_sstf.c -o slip27_q1_sstf
+Run: ./slip27_q1_sstf
+#include <stdio.h>
+#include <stdlib.h>
+int main() {
+    int blocks,rq,head;
+    printf("Enter total number of disk blocks: ");
+    scanf("%d",&blocks);
+    printf("Enter number of disk requests: ");
+    scanf("%d",&rq);
+    int *a=malloc(rq*sizeof(int));
+    int *done=calloc(rq,sizeof(int));
+    printf("Enter disk request string: ");
+    for(int i=0;i<rq;i++)scanf("%d",&a[i]);
+    printf("Enter current head position: ");
+    scanf("%d",&head);
+    int total=0;
+    printf("\nService Order: ");
+    for(int k=0;k<rq;k++) {
+        int x=-1,d=1000000000;
+        for(int i=0;i<rq;i++)if(!done[i] && abs(head-a[i])<d) {
+            d=abs(head-a[i]);
+            x=i;
+        }
+        done[x]=1;
+        total+=abs(head-a[x]);
+        head=a[x];
+        printf("%d ",head);
+    }
+    printf("\nTotal Head Movement = %d\n",total);
+    free(a);
+    free(done);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip27_q2_lru_counter.c
+Compile: gcc -std=gnu11 slip27_q2_lru_counter.c -o slip27_q2_lru_counter
+Run: ./slip27_q2_lru_counter
+#include <stdio.h>
+int main() {
+    int ref[]= {
+        3,5,7,2,5,1,2,3,1,5,5,3,1,6,2
+    }
+    ,n=15,f,frame[20],counter[20]= {
+        0
+    }
+    ,time=0,faults=0;
+    printf("Enter number of frames: ");
+    scanf("%d",&f);
+    if(f<=0||f>20)return 0;
+    for(int i=0;i<f;i++)frame[i]=-1;
+    printf("\nPage\tFrames\t\tStatus\n");
+    for(int k=0;k<n;k++) {
+        int hit=-1;
+        for(int i=0;i<f;i++)if(frame[i]==ref[k])hit=i;
+        if(hit!=-1)counter[hit]=++time;
+        else {
+           faults++;
+           int pos=-1,min=1000000;
+           for(int i=0;i<f;i++)if(frame[i]==-1) {
+               pos=i;
+               break;
+           }
+           if(pos==-1) {
+               for(int i=0;i<f;i++)if(counter[i]<min) {
+                   min=counter[i];
+                   pos=i;
+               }
+           }
+           frame[pos]=ref[k];
+           counter[pos]=++time;
+       }
+       printf("%d\t",ref[k]);
+       for(int i=0;i<f;i++)printf("%d ",frame[i]);
+       printf("\t%s\n",hit!=-1?"Hit":"Page Fault");
+    }
+    printf("\nTotal Page Faults = %d\n",faults);
+    return 0;
+}
+SLIP 28
+                    Duration                   3 Hours                         Maximum Marks               35
+
+
+  Question     Question as given in the slip                                                                                       Marks
+
+  Q.1          Write a simulation program for disk scheduling using SCAN algorithm. Accept total number of disk blocks, disk       15 Marks
+               request string, and current head position from the user. Display the list of requests in the order in which it is
+               served. Also display the total number of head moments.
+
+               10, 25, 75, 90, 130, 145, 180, 55
+               Starting Head position = 80
+               Direction: Left
+
+  Q.2          Write the simulation program for demand paging and show the page scheduling and total number of page faults         15 Marks
+               according the MFU page replacement algorithm. Assume the memory of n frames.
+
+               Reference String: 8, 5, 7, 8, 5, 7, 2, 3, 7, 3, 5, 9, 4, 6, 2
+
+  Q.3          Oral/Viva                                                                                                           05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip28_q1_scan.c
+Compile: gcc -std=gnu11 slip28_q1_scan.c -o slip28_q1_scan
+Run: ./slip28_q1_scan
+#include <stdio.h>
+#include <stdlib.h>
+int main() {
+    int blocks,rq,head,direction;
+    printf("Enter total number of disk blocks: ");
+    scanf("%d",&blocks);
+    printf("Enter number of disk requests: ");
+    scanf("%d",&rq);
+    int *a=malloc(rq*sizeof(int)),*done=calloc(rq,sizeof(int));
+    printf("Enter disk request string: ");
+    for(int i=0;i<rq;i++)scanf("%d",&a[i]);
+    printf("Enter current head position: ");
+    scanf("%d",&head);
+    printf("Enter direction (0=Left, 1=Right): ");
+    scanf("%d",&direction);
+    int total=0,remaining=rq;
+    printf("\nService Order: ");
+    while(remaining) {
+        int best=-1,dist=1000000000;
+        for(int i=0;i<rq;i++)if(!done[i]) {
+            if(direction==0 && a[i]<=head && head-a[i]<dist) {
+                dist=head-a[i];
+                best=i;
+            }
+            if(direction==1 && a[i]>=head && a[i]-head<dist) {
+                dist=a[i]-head;
+                best=i;
+            }
+        }
+        if(best==-1) {
+            if(direction==0) {
+                total+=head;
+                head=0;
+                printf("0 ");
+                direction=1;
+            } else {
+                total+=(blocks-1)-head;
+                head=blocks-1;
+                printf("%d ",head);
+                direction=0;
+            }
+            continue;
+        }
+        done[best]=1;
+        remaining--;
+        total+=abs(head-a[best]);
+        head=a[best];
+        printf("%d ",head);
+    }
+    printf("\nTotal Head Movement = %d\n",total);
+    free(a);
+    free(done);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip28_q2_mfu.c
+Compile: gcc -std=gnu11 slip28_q2_mfu.c -o slip28_q2_mfu
+Run: ./slip28_q2_mfu
+#include <stdio.h>
+int main() {
+    int ref[]= {
+        8,5,7,8,5,7,2,3,7,3,5,9,4,6,2
+    }
+    ,n=15,f,frame[20],freq[20]= {
+        0
+    }
+    ,age[20]= {
+        0
+    }
+    ,time=0,faults=0;
+    printf("Enter number of frames: ");
+    scanf("%d",&f);
+    if(f<=0||f>20)return 0;
+    for(int i=0;i<f;i++)frame[i]=-1;
+    printf("\nPage\tFrames\t\tStatus\n");
+    for(int k=0;k<n;k++) {
+        int hit=-1;
+        for(int i=0;i<f;i++)if(frame[i]==ref[k])hit=i;
+        if(hit!=-1) {
+            freq[hit]++;
+            age[hit]=++time;
+        } else {
+            faults++;
+            int pos=-1;
+            for(int i=0;i<f;i++)if(frame[i]==-1) {
+                 pos=i;
+                 break;
+            }
+            if(pos==-1) {
+                 int maxf=-1,old=1000000;
+                 for(int i=0;i<f;i++)if(freq[i]>maxf||(freq[i]==maxf&&age[i]<old)) {
+                     maxf=freq[i];
+                     old=age[i];
+                     pos=i;
+                 }
+            }
+            frame[pos]=ref[k];
+            freq[pos]=1;
+            age[pos]=++time;
+        }
+        printf("%d\t",ref[k]);
+        for(int i=0;i<f;i++)printf("%d ",frame[i]);
+        printf("\t%s\n",hit!=-1?"Hit":"Page Fault");
+    }
+    printf("\nTotal Page Faults = %d\n",faults);
+    return 0;
+}
+SLIP 29
+                    Duration                 3 Hours                      Maximum Marks                  35
+
+
+  Question     Question as given in the slip                                                                                      Marks
+
+  Q.1          Implement the C program that accepts an integer array. Main function forks child process. Parent process sorts     15 Marks
+               an integer array and passes the sorted array to child process through the command line arguments of execve()
+               system call. The child process uses execve() system call to load new program that uses this sorted array for
+               performing the binary search the particular item in the array.
+
+  Q.2          Write the program to simulate FCFS CPU-scheduling. The arrival time and first CPU-burst for different n            15 Marks
+               number of processes should be input to the algorithm. The next CPU-burst should be generated randomly. The
+               output should give Gantt chart, turnaround time and waiting time for each process. Also find the average waiting
+               time and turnaround time.
+
+  Q.3          Oral/Viva                                                                                                          05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip29_q1_execve_binary.c
+Compile: gcc -std=gnu11 slip29_q1_execve_binary.c -o slip29_q1_execve_binary
+Run: ./slip29_q1_execve_binary
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <string.h>
+int main(int argc,char *argv[]) {
+    if(argc>1 && strcmp(argv[1],"child")==0) {
+        int n=atoi(argv[2]), target=atoi(argv[3]);
+        int a[100];
+        for(int i=0;i<n;i++) a[i]=atoi(argv[i+4]);
+        int l=0,r=n-1,found=-1;
+        while(l<=r) {
+            int m=(l+r)/2;
+            if(a[m]==target) {
+                 found=m;
+                 break;
+            }
+            if(a[m]<target)l=m+1;
+            else r=m-1;
+        }
+        printf("Child process (execve): Sorted array: ");
+        for(int i=0;i<n;i++)printf("%d ",a[i]);
+        printf("\nSearching for %d\n",target);
+        if(found!=-1)printf("Item found at index %d\n",found);
+        else printf("Item not found\n");
+        return 0;
+    }
+    int n,a[100],target;
+    printf("Enter n: ");
+    scanf("%d",&n);
+    printf("Enter array: ");
+    for(int i=0;i<n;i++)scanf("%d",&a[i]);
+    for(int i=0;i<n-1;i++)for(int j=0;j<n-i-1;j++)if(a[j]>a[j+1]) {
+        int t=a[j];
+        a[j]=a[j+1];
+        a[j+1]=t;
+    }
+    printf("Enter item to search: ");
+    scanf("%d",&target);
+    pid_t pid=fork();
+    if(pid<0) {
+        perror("fork");
+        return 1;
+    }
+    if(pid==0) {
+        char *args[105];
+        char nbuf[20],tbuf[20],abuf[100][20];
+        sprintf(nbuf,"%d",n);
+        sprintf(tbuf,"%d",target);
+        args[0]=argv[0];
+        args[1]="child";
+        args[2]=nbuf;
+        args[3]=tbuf;
+        for(int i=0;i<n;i++) {
+            sprintf(abuf[i],"%d",a[i]);
+            args[i+4]=abuf[i];
+        }
+        args[n+4]=NULL;
+        execve(argv[0],args,NULL);
+        perror("execve");
+        exit(1);
+    } else {
+        wait(NULL);
+        printf("Parent: sorted array passed to child through execve().\n");
+    }
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip29_q2_fcfs.c
+Compile: gcc -std=gnu11 slip29_q2_fcfs.c -o slip29_q2_fcfs
+Run: ./slip29_q2_fcfs
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,burst,ct,tat,wt;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,time=0;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        p[i].next=1+rand()%9;
+        p[i].burst=p[i].first+p[i].next;
+    }
+    for(int i=0;i<n-1;i++)for(int j=0;j<n-i-1;j++)if(p[j].at>p[j+1].at) {
+        P t=p[j];
+        p[j]=p[j+1];
+        p[j+1]=t;
+    }
+    printf("\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++)printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    for(int i=0;i<n;i++) {
+        if(time<p[i].at)time=p[i].at;
+        printf("| P%d ",p[i].id);
+        time+=p[i].burst;
+        p[i].ct=time;
+        p[i].tat=time-p[i].at;
+        p[i].wt=p[i].tat-p[i].burst;
+    }
+    printf("|\n");
+    printf("\nPID\tAT\tBurst\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].burst,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+SLIP 30
+                    Duration                   3 Hours                            Maximum Marks        35
+
+
+  Question     Question as given in the slip                                                                                   Marks
+
+  Q.1          Write the program to simulate Round Robin (RR) CPU-scheduling. The arrival time and first CPU-burst for         15 Marks
+               different n number of processes should be input to the algorithm. Also give the time quantum as input. Assume
+               the fixed IO waiting time (2 units). The next CPU-burst should be generated randomly. The output should give
+               Gantt chart, turnaround time and waiting time for each process. Also find the average waiting time and
+               turnaround time.
+
+  Q.2          Write the simulation program for demand paging and show the page scheduling and total number of page faults     15 Marks
+               according the MFU page replacement algorithm. Assume the memory of n frames.
+
+               Reference String: 2, 5, 2, 8, 5, 4, 1, 2, 3, 2, 6, 1, 2, 5, 9, 8
+
+  Q.3          Oral/Viva                                                                                                       05 Marks
+
+
+
+Q.1 — Program Answer
+Source file: slip30_q1_rr_io.c
+Compile: gcc -std=gnu11 slip30_q1_rr_io.c -o slip30_q1_rr_io
+Run: ./slip30_q1_rr_io
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 50
+typedef struct {
+    int id,at,first,next,burst,rem,ct,tat,wt,ready;
+}
+P;
+int main() {
+    P p[MAX];
+    int n,q,time=0,done=0,queue[MAX*20],front=0,rear=0,inQ[MAX]= {
+        0
+    }
+    ,io[MAX]= {
+        0
+    }
+    ;
+    double aw=0,at=0;
+    printf("Enter number of processes: ");
+    scanf("%d",&n);
+    for(int i=0;i<n;i++) {
+        p[i].id=i+1;
+        printf("P%d Arrival Time: ",i+1);
+        scanf("%d",&p[i].at);
+        printf("P%d First CPU Burst: ",i+1);
+        scanf("%d",&p[i].first);
+        p[i].next=1+rand()%9;
+        p[i].burst=p[i].first+p[i].next;
+        p[i].rem=p[i].burst;
+    }
+    printf("Enter Time Quantum: ");
+    scanf("%d",&q);
+    if(q<=0)return 0;
+    printf("\nFixed I/O waiting time = 2 units\nGenerated next CPU bursts:\n");
+    for(int i=0;i<n;i++)printf("P%d: %d\n",p[i].id,p[i].next);
+    printf("\nGantt Chart: ");
+    while(done<n) {
+        for(int i=0;i<n;i++)if(!p[i].ready&&!inQ[i]&&p[i].at<=time&&io[i]<=time) {
+            queue[rear++]=i;
+            inQ[i]=1;
+            p[i].ready=1;
+        }
+        if(front==rear) {
+            time++;
+            continue;
+        }
+        int x=queue[front++];
+        inQ[x]=0;
+        int run=p[x].rem<q?p[x].rem:q;
+        printf("| P%d ",p[x].id);
+        p[x].rem-=run;
+        time+=run;
+        if(p[x].rem==0) {
+            p[x].ct=time;
+            p[x].tat=time-p[x].at;
+            p[x].wt=p[x].tat-p[x].burst;
+            done++;
+            p[x].ready=0;
+        } else {
+            io[x]=time+2;
+            p[x].ready=0;
+        }
+        for(int i=0;i<n;i++)if(!p[i].ready&&!inQ[i]&&p[i].at<=time&&io[i]<=time&&p[i].rem>0) {
+            queue[rear++]=i;
+            inQ[i]=1;
+            p[i].ready=1;
+        }
+    }
+    printf("|\n\nPID\tAT\tBurst\tCT\tTAT\tWT\n");
+    for(int i=0;i<n;i++) {
+        printf("P%d\t%d\t%d\t%d\t%d\t%d\n",p[i].id,p[i].at,p[i].burst,p[i].ct,p[i].tat,p[i].wt);
+        aw+=p[i].wt;
+        at+=p[i].tat;
+    }
+    printf("Average Waiting Time = %.2f\nAverage Turnaround Time = %.2f\n",aw/n,at/n);
+    return 0;
+}
+
+
+
+Q.2 — Program Answer
+Source file: slip30_q2_mfu.c
+Compile: gcc -std=gnu11 slip30_q2_mfu.c -o slip30_q2_mfu
+Run: ./slip30_q2_mfu
+#include <stdio.h>
+int main() {
+    int ref[]= {
+        2,5,2,8,5,4,1,2,3,2,6,1,2,5,9,8
+    }
+    ,n=16,f,frame[20],freq[20]= {
+        0
+    }
+    ,age[20]= {
+        0
+    }
+    ,time=0,faults=0;
+    printf("Enter number of frames: ");
+    scanf("%d",&f);
+    if(f<=0||f>20)return 0;
+    for(int i=0;i<f;i++)frame[i]=-1;
+    printf("\nPage\tFrames\t\tStatus\n");
+    for(int k=0;k<n;k++) {
+        int hit=-1;
+        for(int i=0;i<f;i++)if(frame[i]==ref[k])hit=i;
+        if(hit!=-1) {
+            freq[hit]++;
+            age[hit]=++time;
+        } else {
+            faults++;
+            int pos=-1;
+            for(int i=0;i<f;i++)if(frame[i]==-1) {
+                 pos=i;
+                 break;
+            }
+            if(pos==-1) {
+                 int maxf=-1,old=1000000;
+                 for(int i=0;i<f;i++)if(freq[i]>maxf||(freq[i]==maxf&&age[i]<old)) {
+                     maxf=freq[i];
+                     old=age[i];
+                     pos=i;
+                 }
+            }
+            frame[pos]=ref[k];
+            freq[pos]=1;
+            age[pos]=++time;
+        }
+        printf("%d\t",ref[k]);
+        for(int i=0;i<f;i++)printf("%d ",frame[i]);
+        printf("\t%s\n",hit!=-1?"Hit":"Page Fault");
+    }
+    printf("\nTotal Page Faults = %d\n",faults);
+    return 0;
+}
+
